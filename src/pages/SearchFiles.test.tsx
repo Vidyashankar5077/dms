@@ -154,7 +154,8 @@ describe('demo files (labelled stand-ins)', () => {
 
     const frame = await screen.findByTitle(`PDF preview: Invoice ${n}`)
     expect(frame.tagName).toBe('IFRAME')
-    expect(frame.getAttribute('src')).toBe('blob:demo')
+    // The URL fragment hides Chrome's own toolbar and thumbnail rail.
+    expect(frame.getAttribute('src')).toMatch(/^blob:demo#toolbar=0/)
     expect(screen.getByText(/Demo file: generated in your browser/)).toBeTruthy()
   })
 

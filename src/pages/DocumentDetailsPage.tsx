@@ -1,8 +1,9 @@
-import { ArrowLeft, Download, ExternalLink, FileQuestion, FileText, FlaskConical, Loader2, Search, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Download, FileQuestion, FileText, FlaskConical, Loader2, Search } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EmptyState, PageHeader } from '@/components/common'
+import { FilePreview } from '@/components/documents/FilePreview'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,12 +11,10 @@ import { env } from '@/config/env'
 import { MAJOR_HEADS } from '@/constants/heads'
 import { ROUTES } from '@/constants/routes'
 import { useLoadedFile } from '@/hooks/useLoadedFile'
-import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { documentFromState, readStashedDocument } from '@/lib/documentHandoff'
 import { saveBlob } from '@/services/fileService'
-import { UNAVAILABLE_MESSAGE, getFileSource, rowTitle } from '@/services/fileSource'
+import { getFileSource, rowTitle } from '@/services/fileSource'
 import { formatDocumentDate } from '@/utils/date'
-import { formatFileSize } from '@/utils/file'
 import { searchPath } from '@/utils/searchLinks'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -28,16 +27,6 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const NONE = <span className="font-normal text-muted-foreground">—</span>
-
-function PreviewMessage({ icon: Icon, title, text, error }: { icon: typeof FileQuestion; title: string; text: string; error?: boolean }) {
-  return (
-    <div role={error ? 'alert' : undefined} className="flex max-w-sm flex-col items-center gap-2 px-6 py-12 text-center">
-      <Icon className={error ? 'size-6 text-destructive' : 'size-6 text-muted-foreground'} aria-hidden="true" />
-      <p className="text-sm font-semibold">{title}</p>
-      <p className="text-[13px] text-muted-foreground">{text}</p>
-    </div>
-  )
-}
 
 /**
  * One document's details: its fields, a preview and a download. There is no
@@ -53,7 +42,6 @@ export default function DocumentDetailsPage() {
 
   const source = useMemo(() => (row ? getFileSource(row, { demoEnabled: demoOn }) : null), [row, demoOn])
   const file = useLoadedFile(source)
-  const objectUrl = useObjectUrl(file.data?.blob)
 
   if (!row || !source) {
     return (
@@ -127,51 +115,7 @@ export default function DocumentDetailsPage() {
             <CardDescription>PDF and image files are shown here.</CardDescription>
           </CardHeader>
           <CardContent className="gap-3">
-            {source.kind === 'demo' ? (
-              <p className="flex items-center gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-xs">
-                <FlaskConical className="size-3.5 shrink-0" aria-hidden="true" />
-                Demo file: generated in your browser as a stand-in. It is not the document stored on the server.
-              </p>
-            ) : null}
-            <div className="flex min-h-72 items-center justify-center overflow-auto rounded-lg border bg-muted/30">
-              {source.kind === 'unavailable' ? (
-                <PreviewMessage icon={FileQuestion} title="No file to preview" text={UNAVAILABLE_MESSAGE[source.reason]} />
-              ) : file.isPending ? (
-                <div role="status" className="flex flex-col items-center gap-2 text-[13px] text-muted-foreground">
-                  <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-                  Loading document…
-                </div>
-              ) : file.isError ? (
-                <div className="flex flex-col items-center">
-                  <PreviewMessage icon={TriangleAlert} error title="Could not load the document" text={file.error.message} />
-                  <div className="flex gap-2 pb-8">
-                    <Button variant="outline" size="sm" onClick={() => void file.refetch()}>
-                      Try again
-                    </Button>
-                    {source.kind === 'remote' ? (
-                      <Button variant="outline" size="sm" asChild>
-                        <a href={source.url} target="_blank" rel="noopener noreferrer">
-                          <ExternalLink aria-hidden="true" />
-                          Open in new tab
-                        </a>
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : file.data && objectUrl ? (
-                file.data.kind === 'pdf' ? (
-                  <iframe title={`PDF preview: ${title}`} src={objectUrl} className="h-[60vh] w-full bg-background" />
-                ) : file.data.kind === 'image' ? (
-                  <img src={objectUrl} alt={`Preview of ${title}`} className="max-h-[60vh] max-w-full object-contain" />
-                ) : (
-                  <PreviewMessage
-                    icon={FileQuestion}
-                    title="Preview is not available for this file type"
-                    text={`${file.data.fileName} (${file.data.mime}, ${formatFileSize(file.data.blob.size)}) can’t be shown here. You can still download it.`}
-                  />
-                )
-              ) : null}
-            </div>
+            <FilePreview title={title} source={source} />
             {!canOpen && env.demoFilesEnabled ? (
               <Button variant="outline" size="sm" className="w-fit" onClick={() => setDemoOn(true)}>
                 <FlaskConical aria-hidden="true" />
