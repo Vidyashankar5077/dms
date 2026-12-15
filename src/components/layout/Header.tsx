@@ -18,7 +18,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
     .find(Boolean)
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/95 px-4 shadow-xs backdrop-blur supports-backdrop-filter:bg-background/80 sm:gap-3 sm:px-6 lg:gap-6 lg:px-8">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-white px-4 shadow-xs sm:gap-3 sm:px-6 lg:gap-6 lg:px-8">
       <Button
         variant="ghost"
         size="icon"

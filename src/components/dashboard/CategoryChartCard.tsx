@@ -51,7 +51,7 @@ export function CategoryChartCard({ personal, professional }: CategoryChartCardP
       <CardContent className="flex-1 justify-center">
         {isPending ? (
           <div role="status" aria-label="Loading chart" className="flex flex-col items-center gap-5 py-2">
-            <Skeleton className="size-36 rounded-full" />
+            <Skeleton className="size-48 rounded-full sm:size-56" />
             <Skeleton className="h-4 w-40" />
           </div>
         ) : isError ? (
@@ -111,7 +111,7 @@ function Donut({
   if (total === 0) {
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <div className="flex size-32 items-center justify-center rounded-full border-10 border-muted">
+        <div className="flex size-48 items-center justify-center rounded-full border-14 border-muted sm:size-56">
           <div>
             <p className="text-2xl font-bold">0</p>
             <p className="text-xs text-muted-foreground">Documents</p>
@@ -133,7 +133,7 @@ function Donut({
 
   return (
     <div className="flex flex-col items-center gap-5 sm:flex-row sm:justify-center lg:flex-col xl:flex-row">
-      <div className="relative size-36 shrink-0">
+      <div className="relative size-48 shrink-0 sm:size-56">
         <svg viewBox="0 0 200 200" className="size-full -rotate-90" role="img" aria-label={`Documents by category: ${summary}`}>
           <circle cx="100" cy="100" r={RADIUS} fill="none" strokeWidth={STROKE} className="stroke-muted" />
           {arcs.map(({ slice, dash, offset: start }) => (
@@ -157,8 +157,8 @@ function Donut({
           ))}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <p className="text-2xl font-semibold tracking-tight tabular-nums">{formatCount(shown?.value ?? total)}</p>
-          <p className="text-[11px] text-muted-foreground">{shown ? shown.label : 'Documents'}</p>
+          <p className="text-3xl font-semibold tracking-tight tabular-nums">{formatCount(shown?.value ?? total)}</p>
+          <p className="text-xs text-muted-foreground">{shown ? shown.label : 'Documents'}</p>
         </div>
       </div>
 
