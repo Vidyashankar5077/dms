@@ -15,17 +15,17 @@ export function EmptyState({ title, description, icon: Icon = Inbox, action, cla
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-3 px-4 py-12 text-center',
+        'flex flex-col items-center justify-center gap-2.5 px-4 py-10 text-center',
         className,
       )}
     >
-      <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Icon className="size-6" aria-hidden="true" />
+      <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <Icon className="size-5" aria-hidden="true" />
       </div>
       <div className="space-y-1">
-        <h3 className="text-base font-medium text-foreground">{title}</h3>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {description ? (
-          <p className="mx-auto max-w-md text-sm text-muted-foreground">{description}</p>
+          <p className="mx-auto max-w-md text-[13px] text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {action ? <div className="mt-1">{action}</div> : null}

@@ -1,15 +1,18 @@
 import { BarChart3, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { MajorHead } from '@/constants/heads'
 import { cn } from '@/lib/utils'
 import { formatCount } from '@/utils/format'
+import { searchPath } from '@/utils/searchLinks'
 import type { CountSource } from './DashboardStatCard'
 
 interface Slice {
   key: 'personal' | 'professional'
-  label: string
+  label: MajorHead
   value: number
   /** CSS colour (a validated token) for the arc. */
   stroke: string
@@ -134,22 +137,23 @@ function Donut({
         <svg viewBox="0 0 200 200" className="size-full -rotate-90" role="img" aria-label={`Documents by category: ${summary}`}>
           <circle cx="100" cy="100" r={RADIUS} fill="none" strokeWidth={STROKE} className="stroke-muted" />
           {arcs.map(({ slice, dash, offset: start }) => (
-            <circle
-              key={slice.key}
-              cx="100"
-              cy="100"
-              r={RADIUS}
-              fill="none"
-              stroke={slice.stroke}
-              strokeWidth={active === slice.key ? STROKE + 4 : STROKE}
-              strokeDasharray={`${dash} ${CIRCUMFERENCE - dash}`}
-              strokeDashoffset={-start}
-              className={cn('transition-all', active && active !== slice.key && 'opacity-40')}
-              onMouseEnter={() => onActive(slice.key)}
-              onMouseLeave={() => onActive(null)}
-            >
-              <title>{`${slice.label}: ${formatCount(slice.value)} (${Math.round((slice.value / total) * 100)}%)`}</title>
-            </circle>
+            <Link key={slice.key} to={searchPath({ majorHead: slice.label })} aria-label={`View ${slice.label} documents`}>
+              <circle
+                cx="100"
+                cy="100"
+                r={RADIUS}
+                fill="none"
+                stroke={slice.stroke}
+                strokeWidth={active === slice.key ? STROKE + 4 : STROKE}
+                strokeDasharray={`${dash} ${CIRCUMFERENCE - dash}`}
+                strokeDashoffset={-start}
+                className={cn('cursor-pointer transition-all', active && active !== slice.key && 'opacity-40')}
+                onMouseEnter={() => onActive(slice.key)}
+                onMouseLeave={() => onActive(null)}
+              >
+                <title>{`${slice.label}: ${formatCount(slice.value)} (${Math.round((slice.value / total) * 100)}%)`}</title>
+              </circle>
+            </Link>
           ))}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -160,19 +164,20 @@ function Donut({
 
       <ul className="w-full max-w-xs space-y-2.5 text-[13px]" aria-label="Category totals">
         {slices.map((s) => (
-          <li
-            key={s.key}
-            className="flex items-center justify-between gap-3 rounded-md px-1 py-0.5"
-            onMouseEnter={() => onActive(s.key)}
-            onMouseLeave={() => onActive(null)}
-          >
-            <span className="flex items-center gap-2">
-              <span className={cn('size-2.5 rounded-full', s.dot)} aria-hidden="true" />
-              {s.label}
-            </span>
-            <span className="tabular-nums text-muted-foreground">
-              <span className="font-medium text-foreground">{formatCount(s.value)}</span> ({Math.round((s.value / total) * 100)}%)
-            </span>
+          <li key={s.key} onMouseEnter={() => onActive(s.key)} onMouseLeave={() => onActive(null)}>
+            <Link
+              to={searchPath({ majorHead: s.label })}
+              className="flex items-center justify-between gap-3 rounded-md px-1.5 py-1 transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`View ${s.label} documents`}
+            >
+              <span className="flex items-center gap-2">
+                <span className={cn('size-2.5 rounded-full', s.dot)} aria-hidden="true" />
+                {s.label}
+              </span>
+              <span className="tabular-nums text-muted-foreground">
+                <span className="font-medium text-foreground">{formatCount(s.value)}</span> ({Math.round((s.value / total) * 100)}%)
+              </span>
+            </Link>
           </li>
         ))}
       </ul>

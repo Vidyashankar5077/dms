@@ -1,4 +1,5 @@
 import { CalendarDays, FileText, Layers, UserRound } from 'lucide-react'
+import { useState } from 'react'
 import { ActionCards } from '@/components/dashboard/ActionCards'
 import { CategoryChartCard } from '@/components/dashboard/CategoryChartCard'
 import { DashboardHero } from '@/components/dashboard/DashboardHero'
@@ -6,6 +7,8 @@ import { DashboardStatCard } from '@/components/dashboard/DashboardStatCard'
 import { RecentDocumentsCard } from '@/components/dashboard/RecentDocumentsCard'
 import { ShareBar } from '@/components/dashboard/ShareBar'
 import { RECENT_DOCUMENT_LIMIT, useDocumentCount, useRecentDocuments } from '@/hooks/useDashboardData'
+import { filtersForScope } from '@/services/dashboardService'
+import { searchPath } from '@/utils/searchLinks'
 
 export default function DashboardPage() {
   const total = useDocumentCount('total')
@@ -13,6 +16,7 @@ export default function DashboardPage() {
   const personal = useDocumentCount('personal')
   const professional = useDocumentCount('professional')
   const recent = useRecentDocuments()
+  const [now] = useState(() => new Date())
 
   // A share needs two real numbers; otherwise no bar is drawn.
   const share = (part: number | null | undefined) =>
@@ -27,12 +31,13 @@ export default function DashboardPage() {
       <DashboardHero />
 
       <section aria-label="Statistics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <DashboardStatCard label="Total Documents" icon={FileText} tone="blue" source={total} caption="All categories" />
+        <DashboardStatCard label="Total Documents" icon={FileText} tone="blue" source={total} caption="All categories" to={searchPath(filtersForScope('total', now))} />
         <DashboardStatCard
           label="Dated This Month"
           icon={CalendarDays}
           tone="green"
           source={month}
+          to={searchPath(filtersForScope('month', now))}
           caption="By document date, not upload date"
         />
         <DashboardStatCard
@@ -40,6 +45,7 @@ export default function DashboardPage() {
           icon={UserRound}
           tone="violet"
           source={personal}
+          to={searchPath(filtersForScope('personal', now))}
           footer={shareBar(personal.data, 'bg-chart-personal')}
         />
         <DashboardStatCard
@@ -47,6 +53,7 @@ export default function DashboardPage() {
           icon={Layers}
           tone="sky"
           source={professional}
+          to={searchPath(filtersForScope('professional', now))}
           footer={shareBar(professional.data, 'bg-chart-professional')}
         />
       </section>

@@ -135,14 +135,14 @@ export function FileDropzone({ value, onChange, id, disabled, invalid, ...aria }
       {value ? (
         <div className="flex items-center gap-3 p-3">
           {preview ? (
-            <img src={preview} alt="" className="size-14 shrink-0 rounded-md border object-cover" />
+            <img src={preview} alt="" className="size-11 shrink-0 rounded-md border object-cover" />
           ) : (
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-md border bg-muted">
-              <FileText className="size-7 text-destructive" aria-hidden="true" />
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-md border bg-muted">
+              <FileText className="size-5 text-destructive" aria-hidden="true" />
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium" title={value.name}>
+            <p className="truncate text-[13px] font-medium" title={value.name}>
               {value.name}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -169,10 +169,10 @@ export function FileDropzone({ value, onChange, id, disabled, invalid, ...aria }
       ) : (
         <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
           <UploadCloud
-            className={cn('size-9', dragging ? 'text-primary' : 'text-muted-foreground')}
+            className={cn('size-7', dragging ? 'text-primary' : 'text-muted-foreground')}
             aria-hidden="true"
           />
-          <p className="text-sm font-medium">{dragging ? 'Drop the file to select it' : 'Drag and drop a file here'}</p>
+          <p className="text-[13px] font-medium">{dragging ? 'Drop the file to select it' : 'Drag and drop a file here'}</p>
           <p className="text-xs text-muted-foreground">
             PDF or image, up to {formatFileSize(UPLOAD_LIMITS.maxFileBytes)}
           </p>

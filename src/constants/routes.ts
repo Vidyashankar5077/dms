@@ -3,5 +3,6 @@ export const ROUTES = {
   dashboard: '/',
   upload: '/upload',
   search: '/search',
+  documentDetails: '/documents/details',
   adminUsers: '/admin/users',
 } as const

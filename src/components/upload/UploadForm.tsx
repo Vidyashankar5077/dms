@@ -1,14 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { UploadCloud } from 'lucide-react'
+import { FileText, Paperclip, UploadCloud } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Controller, useForm, useWatch, type DefaultValues } from 'react-hook-form'
-import { DatePickerField, FormField, TagAutocompleteInput } from '@/components/common'
+import { DatePickerField, FormField, IconTitle, TagAutocompleteInput } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { MAJOR_HEADS, MINOR_HEAD_LABEL, MINOR_HEADS } from '@/constants/heads'
 import { UPLOAD_LIMITS } from '@/constants/upload'
+import { CARD_HEADER_DIVIDED, PRIMARY_GRADIENT } from '@/lib/styles'
 import { useUploadDocument, useUploads, type UploadItem } from '@/hooks/useUploadDocument'
 import { uploadFormSchema, type UploadFormValues } from '@/schemas/upload'
 import { FileDropzone } from './FileDropzone'
@@ -113,13 +114,15 @@ export function UploadForm() {
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <fieldset className="min-w-0" key={formKey}>
           <legend className="sr-only">Document upload</legend>
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-5 lg:grid-cols-3">
             <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle>Document details</CardTitle>
+              <CardHeader className={CARD_HEADER_DIVIDED}>
+                <CardTitle>
+                  <IconTitle icon={FileText}>Document details</IconTitle>
+                </CardTitle>
                 <CardDescription>Fields marked * are required.</CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-5 sm:grid-cols-2">
+              <CardContent className="grid gap-4 sm:grid-cols-2">
                 <FormField id="documentDate" label="Document date" required error={errors.documentDate?.message}>
                   <Controller
                     control={control}
@@ -248,8 +251,10 @@ export function UploadForm() {
             </Card>
 
             <Card className="h-fit">
-              <CardHeader>
-                <CardTitle>File</CardTitle>
+              <CardHeader className={CARD_HEADER_DIVIDED}>
+                <CardTitle>
+                  <IconTitle icon={Paperclip}>File</IconTitle>
+                </CardTitle>
                 <CardDescription>PDF or image files only.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -267,7 +272,7 @@ export function UploadForm() {
                   )}
                 />
                 {errors.file?.message ? (
-                  <p id="file-message" role="alert" className="text-sm text-destructive">
+                  <p id="file-message" role="alert" className="text-xs text-destructive">
                     {errors.file.message}
                   </p>
                 ) : null}
@@ -286,7 +291,7 @@ export function UploadForm() {
           </div>
         </fieldset>
 
-        <div className="mt-6">
+        <div className="mt-5">
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
@@ -298,7 +303,7 @@ export function UploadForm() {
             >
               Reset
             </Button>
-            <Button type="submit">
+            <Button type="submit" className={PRIMARY_GRADIENT}>
               <UploadCloud aria-hidden="true" />
               Upload document
             </Button>

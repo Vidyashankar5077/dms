@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Search } from 'lucide-react'
+import { Search, SlidersHorizontal } from 'lucide-react'
 import { useEffect } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { DatePickerField, FormField, TagAutocompleteInput } from '@/components/common'
+import { DatePickerField, FormField, IconTitle, TagAutocompleteInput } from '@/components/common'
 import { Button } from '@/components/ui/button'
+import { CARD_HEADER_DIVIDED, PRIMARY_GRADIENT } from '@/lib/styles'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -53,8 +54,10 @@ export function SearchFilters({ applied, onSearch, onClear, busy = false }: Sear
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Filters</CardTitle>
+      <CardHeader className={CARD_HEADER_DIVIDED}>
+        <CardTitle>
+          <IconTitle icon={SlidersHorizontal}>Filters</IconTitle>
+        </CardTitle>
         <CardDescription>All filters are optional. Combine them to narrow the results.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -66,7 +69,7 @@ export function SearchFilters({ applied, onSearch, onClear, busy = false }: Sear
             onClear()
           }}
           noValidate
-          className="space-y-5"
+          className="space-y-4"
           aria-label="Document search filters"
         >
           <FormField id="query" label="Search" error={errors.query?.message}>
@@ -86,7 +89,7 @@ export function SearchFilters({ applied, onSearch, onClear, busy = false }: Sear
             </div>
           </FormField>
 
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <FormField id="majorHead" label="Category">
               <Controller
                 control={control}
@@ -199,7 +202,7 @@ export function SearchFilters({ applied, onSearch, onClear, busy = false }: Sear
             <Button type="reset" variant="outline">
               Clear filters
             </Button>
-            <Button type="submit" disabled={busy} aria-busy={busy}>
+            <Button type="submit" className={PRIMARY_GRADIENT} disabled={busy} aria-busy={busy}>
               <Search aria-hidden="true" />
               Search
             </Button>

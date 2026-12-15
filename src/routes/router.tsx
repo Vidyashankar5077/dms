@@ -45,6 +45,11 @@ export const router = createBrowserRouter([
       { path: 'upload', handle: handle('Upload Document'), ...page(() => import('@/pages/UploadPage')) },
       { path: 'search', handle: handle('Search Documents'), ...page(() => import('@/pages/SearchPage')) },
       {
+        path: 'documents/details',
+        handle: handle('Document Details'),
+        ...page(() => import('@/pages/DocumentDetailsPage')),
+      },
+      {
         path: 'admin/users',
         handle: handle('User Management'),
         ...page(() => import('@/pages/AdminUsersPage')),

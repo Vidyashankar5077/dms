@@ -12,10 +12,10 @@ import { formatDocumentDate } from '@/utils/date'
 /**
  * Fixed row height. Rows never wrap (text truncates and the row clips), which is
  * what lets the list be windowed without measuring every row: position =
- * index × height, exactly. Keep it in sync with the `h-18` class below
- * (Tailwind spacing 18 = 4.5rem = 72px).
+ * index × height, exactly. Keep it in sync with the `h-16` class below
+ * (Tailwind spacing 16 = 4rem = 64px).
  */
-export const ROW_HEIGHT_PX = 72
+export const ROW_HEIGHT_PX = 64
 
 /** Rows rendered beyond the visible ones, so scrolling and Tab never meet a gap. */
 const OVERSCAN_ROWS = 8
@@ -51,6 +51,8 @@ interface DocumentResultsTableProps {
   /** MUST be stable (useCallback), like `onToggleRow`. */
   onPreview: (key: string) => void
   onDownload: (key: string) => void
+  /** Opens the document's details page. When omitted, the name is plain text. */
+  onOpen?: (key: string) => void
   /** True while the next page loads and these rows are still the previous ones. */
   stale?: boolean
   /** Window the list above this many rows (default `VIRTUALIZE_ABOVE`; tests lower it). */
@@ -79,6 +81,7 @@ export function DocumentResultsTable({
   busyKeys,
   onPreview,
   onDownload,
+  onOpen,
   stale = false,
   virtualizeAbove = VIRTUALIZE_ABOVE,
 }: DocumentResultsTableProps) {
@@ -124,6 +127,7 @@ export function DocumentResultsTable({
       onToggle={onToggleRow}
       onPreview={onPreview}
       onDownload={onDownload}
+      onOpen={onOpen}
     />
   )
 
@@ -133,10 +137,10 @@ export function DocumentResultsTable({
       aria-label="Search results"
       aria-rowcount={rows.length + 1}
       aria-busy={stale}
-      className={cn('text-sm transition-opacity', stale && 'opacity-60')}
+      className={cn('text-[13px] transition-opacity', stale && 'opacity-60')}
     >
       <div role="rowgroup" className={cn(virtualized && 'sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]')}>
-        <div role="row" aria-rowindex={1} className={cn(grid, 'h-10 items-center gap-x-2 border-b px-2 font-medium')}>
+        <div role="row" aria-rowindex={1} className={cn(grid, 'h-9 items-center gap-x-2 border-b bg-muted/50 px-2 text-xs font-medium text-muted-foreground')}>
           <div role="columnheader" className="pl-2">
             <RowCheckbox
               label="Select all rows on this page"
@@ -214,6 +218,7 @@ interface DocumentRowProps {
   onToggle: (key: string, checked: boolean) => void
   onPreview: (key: string) => void
   onDownload: (key: string) => void
+  onOpen: ((key: string) => void) | undefined
 }
 
 const DocumentRow = memo(function DocumentRow({
@@ -229,6 +234,7 @@ const DocumentRow = memo(function DocumentRow({
   onToggle,
   onPreview,
   onDownload,
+  onOpen,
 }: DocumentRowProps) {
   const title = row.fileName ?? row.remarks ?? 'Untitled document'
   const subtitle = row.fileName ? row.remarks : undefined
@@ -247,7 +253,7 @@ const DocumentRow = memo(function DocumentRow({
       style={style}
       className={cn(
         grid,
-        'h-18 items-center gap-x-2 overflow-hidden border-b px-2 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted',
+        'h-16 items-center gap-x-2 overflow-hidden border-b px-2 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted',
         pending && 'bg-accent/40',
       )}
     >
@@ -262,14 +268,25 @@ const DocumentRow = memo(function DocumentRow({
 
       <div role="cell" className="min-w-0">
         <div className="flex items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-            <FileText className="size-4" aria-hidden="true" />
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+            <FileText className="size-3.5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <p className="flex items-center gap-2 font-medium">
-              <span className="truncate" title={title}>
-                {title}
-              </span>
+              {onOpen && !pending ? (
+                <button
+                  type="button"
+                  className="truncate text-left outline-none hover:text-primary hover:underline focus-visible:underline"
+                  title={`${title} – view details`}
+                  onClick={() => onOpen(row.key)}
+                >
+                  {title}
+                </button>
+              ) : (
+                <span className="truncate" title={title}>
+                  {title}
+                </span>
+              )}
               {pending ? (
                 <Badge variant="outline" className="shrink-0" title="Just added; waiting for the server to confirm it">
                   Syncing

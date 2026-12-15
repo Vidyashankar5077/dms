@@ -12,7 +12,7 @@ interface PreviewNoticeProps {
  */
 export function PreviewNotice({ phase, children }: PreviewNoticeProps) {
   return (
-    <Alert className="mb-6">
+    <Alert className="mb-5">
       <Info aria-hidden="true" />
       <AlertTitle>Interface preview</AlertTitle>
       <AlertDescription>

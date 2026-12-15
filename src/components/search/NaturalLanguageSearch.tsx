@@ -3,6 +3,8 @@ import { useId, useRef, useState, type FormEvent } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { IconTitle } from '@/components/common'
+import { CARD_HEADER_DIVIDED, PRIMARY_GRADIENT } from '@/lib/styles'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { env } from '@/config/env'
@@ -62,10 +64,9 @@ export function NaturalLanguageSearch({ onApply }: NaturalLanguageSearchProps) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Sparkles className="size-4 text-primary" aria-hidden="true" />
-          Ask in plain words
+      <CardHeader className={CARD_HEADER_DIVIDED}>
+        <CardTitle>
+          <IconTitle icon={Sparkles}>Ask in plain words</IconTitle>
         </CardTitle>
         <CardDescription>
           Describe what you are looking for. It is turned into the filters below and searched for you.
@@ -85,7 +86,7 @@ export function NaturalLanguageSearch({ onApply }: NaturalLanguageSearchProps) {
             autoComplete="off"
             className="flex-1"
           />
-          <Button type="submit" disabled={working || text.trim() === ''}>
+          <Button type="submit" className={PRIMARY_GRADIENT} disabled={working || text.trim() === ''}>
             {working ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
             {working ? 'Understanding…' : 'Find'}
           </Button>

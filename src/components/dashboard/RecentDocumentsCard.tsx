@@ -2,16 +2,20 @@ import { ArrowRight, FileImage, FileText, FileUp, type LucideIcon } from 'lucide
 import { Link } from 'react-router-dom'
 import type { DocumentRecord } from '@/adapters/searchAdapters'
 import { EmptyState } from '@/components/common/EmptyState'
+import { DocumentLink } from '@/components/documents/DocumentLink'
 import { ErrorState } from '@/components/common/ErrorState'
 import { TableSkeleton } from '@/components/common/LoadingState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { MAJOR_HEADS } from '@/constants/heads'
 import { ROUTES } from '@/constants/routes'
+import { useOpenDocument } from '@/hooks/useOpenDocument'
 import { getErrorMessage } from '@/services/errors'
 import { cn } from '@/lib/utils'
 import { formatDocumentDate } from '@/utils/date'
+import { searchPath } from '@/utils/searchLinks'
 
 interface RecentDocumentsCardProps {
   isPending: boolean
@@ -35,7 +39,7 @@ function iconFor(fileName: string | undefined): { Icon: LucideIcon; className: s
 function CategoryBadge({ major }: { major: string | undefined }) {
   if (!major) return <span className="text-muted-foreground" aria-label="Not available">—</span>
   const personal = major === 'Personal'
-  return (
+  const badge = (
     <Badge
       variant="outline"
       className={cn(
@@ -46,6 +50,18 @@ function CategoryBadge({ major }: { major: string | undefined }) {
       {major}
     </Badge>
   )
+  const head = MAJOR_HEADS.find((h) => h === major)
+  if (!head) return badge
+  return (
+    <Link
+      to={searchPath({ majorHead: head })}
+      onClick={(event) => event.stopPropagation()}
+      title={`Search ${head} documents`}
+      className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {badge}
+    </Link>
+  )
 }
 
 function Tags({ tags }: { tags: readonly string[] }) {
@@ -55,9 +71,16 @@ function Tags({ tags }: { tags: readonly string[] }) {
     <ul className="flex items-center gap-1" aria-label="Tags">
       {tags.slice(0, VISIBLE_TAGS).map((tag) => (
         <li key={tag} className="min-w-0">
-          <Badge variant="secondary" className="max-w-24 truncate">
-            {tag}
-          </Badge>
+          <Link
+            to={searchPath({ tags: [tag] })}
+            onClick={(event) => event.stopPropagation()}
+            title={`Search documents tagged “${tag}”`}
+            className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Badge variant="secondary" className="max-w-24 truncate hover:bg-secondary/70">
+              {tag}
+            </Badge>
+          </Link>
         </li>
       ))}
       {hidden.length > 0 ? (
@@ -72,6 +95,7 @@ function Tags({ tags }: { tags: readonly string[] }) {
 }
 
 export function RecentDocumentsCard({ isPending, error, rows, limit, onRetry }: RecentDocumentsCardProps) {
+  const openDocument = useOpenDocument()
   return (
     <Card className="shadow-sm" data-testid="recent-documents">
       <CardHeader>
@@ -126,15 +150,20 @@ export function RecentDocumentsCard({ isPending, error, rows, limit, onRetry }: 
               const title = row.fileName ?? row.remarks ?? 'Untitled document'
               const { Icon, className } = iconFor(row.fileName)
               return (
-                <TableRow key={row.key}>
+                <TableRow key={row.key} className="cursor-pointer" onClick={() => openDocument(row)}>
                   <TableCell className="pl-6">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md', className)}>
                         <Icon className="size-3.5" aria-hidden="true" />
                       </span>
-                      <span className="max-w-48 truncate font-medium sm:max-w-64" title={title}>
+                      <DocumentLink
+                        row={row}
+                        onClick={(event) => event.stopPropagation()}
+                        className="max-w-48 truncate font-medium outline-none hover:text-primary hover:underline focus-visible:underline sm:max-w-64"
+                        title={title}
+                      >
                         {title}
-                      </span>
+                      </DocumentLink>
                     </div>
                   </TableCell>
                   <TableCell>

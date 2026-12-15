@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, FileUp, RotateCcw, Undo2, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Spinner } from '@/components/common'
+import { IconTitle, Spinner } from '@/components/common'
+import { CARD_HEADER_DIVIDED } from '@/lib/styles'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
@@ -28,10 +29,12 @@ export function RecentUploads({ onCancel, onRetry, onEdit, onDismiss }: RecentUp
   if (uploads.length === 0) return null
 
   return (
-    <section aria-labelledby="recent-uploads-title" className="mb-6">
+    <section aria-labelledby="recent-uploads-title" className="mb-5">
       <Card>
-        <CardHeader>
-          <CardTitle id="recent-uploads-title">Recent uploads</CardTitle>
+        <CardHeader className={CARD_HEADER_DIVIDED}>
+          <CardTitle id="recent-uploads-title">
+            <IconTitle icon={FileUp}>Recent uploads</IconTitle>
+          </CardTitle>
           <CardDescription>
             Uploads appear here immediately and are confirmed by the server. If one fails, nothing is lost.
           </CardDescription>

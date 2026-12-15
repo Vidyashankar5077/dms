@@ -18,13 +18,13 @@ export function ResultsSkeleton({ rows = 8 }: { rows?: number }) {
         </TableHeader>
         <TableBody>
           {Array.from({ length: rows }, (_, i) => (
-            <TableRow key={i} className="h-18 hover:bg-transparent">
+            <TableRow key={i} className="h-16 hover:bg-transparent">
               <TableCell className="w-10 pl-4">
                 <Skeleton className="size-4" />
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-3">
-                  <Skeleton className="size-9 shrink-0 rounded-md" />
+                  <Skeleton className="size-8 shrink-0 rounded-md" />
                   <div className="w-full max-w-64 space-y-2">
                     <Skeleton className="h-4 w-3/4" />
                     <Skeleton className="h-3 w-1/2" />

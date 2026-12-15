@@ -1,9 +1,9 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileSearch, Loader2, SearchX } from 'lucide-react'
+import { Download, FileSearch, ListChecks, Loader2, SearchX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ApiErrorAlert, ConfirmDialog, EmptyState } from '@/components/common'
+import { ApiErrorAlert, ConfirmDialog, EmptyState, IconTitle } from '@/components/common'
 import { CachedResultsBanner } from '@/components/documents/CachedResultsBanner'
 import { DocumentPreviewDialog } from '@/components/documents/DocumentPreviewDialog'
 import { DocumentResultsTable } from '@/components/documents/DocumentResultsTable'
@@ -15,9 +15,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { env } from '@/config/env'
 import type { SearchQueryData } from '@/hooks/useDocumentSearch'
+import { useOpenDocument } from '@/hooks/useOpenDocument'
 import { useRowSelection } from '@/hooks/useRowSelection'
 import { useZipDownload, zipBaseName } from '@/hooks/useZipDownload'
 import { queryKeys } from '@/lib/queryKeys'
+import { CARD_HEADER_DIVIDED } from '@/lib/styles'
 import type { SearchRequest } from '@/schemas/api/search'
 import { FileAccessError } from '@/services/fileErrors'
 import { loadFile, saveBlob } from '@/services/fileService'
@@ -56,6 +58,7 @@ export function SearchResults({
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [confirmZip, setConfirmZip] = useState(false)
   const zip = useZipDownload()
+  const openDocument = useOpenDocument()
 
   const sourceOf = useCallback(
     (row: Parameters<typeof getFileSource>[0]): FileSource => getFileSource(row, { demoEnabled: demoOn }),
@@ -121,6 +124,13 @@ export function SearchResults({
     [queryClient, sources],
   )
   const openPreview = useCallback((key: string) => setPreviewKey(key), [])
+  const openDetails = useCallback(
+    (key: string) => {
+      const row = rows.find((r) => r.key === key)
+      if (row) openDocument(row)
+    },
+    [rows, openDocument],
+  )
 
   const previewIndex = previewKey ? rows.findIndex((row) => row.key === previewKey) : -1
   const previewRow = previewIndex >= 0 ? (rows[previewIndex] ?? null) : null
@@ -152,10 +162,10 @@ export function SearchResults({
   const requestZip = () => (zipTargetCount > ZIP_CONFIRM_THRESHOLD ? setConfirmZip(true) : runZip())
 
   return (
-    <Card className="mt-6" aria-busy={isFetching}>
-      <CardHeader>
+    <Card className="mt-5" aria-busy={isFetching}>
+      <CardHeader className={CARD_HEADER_DIVIDED}>
         <CardTitle className="flex items-center gap-2">
-          Results
+          <IconTitle icon={ListChecks}>Results</IconTitle>
           {isFetching && !isPending ? (
             <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Updating results" />
           ) : null}
@@ -225,6 +235,7 @@ export function SearchResults({
               busyKeys={busyKeys}
               onPreview={openPreview}
               onDownload={downloadKey}
+              onOpen={openDetails}
               stale={isPlaceholderData}
             />
             <ResultsPagination

@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Eye, EyeOff, FlaskConical, UserPlus, Users } from 'lucide-react'
+import { Eye, EyeOff, FlaskConical, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { EmptyState, FormField, PageHeader } from '@/components/common'
+import { EmptyState, FormField, IconTitle, PageHeader } from '@/components/common'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { CARD_HEADER_DIVIDED, PRIMARY_GRADIENT } from '@/lib/styles'
 import { createUserSchema, type CreateUserFormValues } from '@/schemas/admin'
 
 export default function AdminUsersPage() {
@@ -32,10 +33,11 @@ export default function AdminUsersPage() {
   return (
     <>
       <PageHeader
+        icon={ShieldCheck}
         title="User Management"
         description="Create application users (static administration form)."
       />
-      <Alert className="mb-6 border-warning/50 bg-warning/10">
+      <Alert className="mb-5 border-warning/50 bg-warning/10">
         <FlaskConical aria-hidden="true" />
         <AlertTitle>Frontend demonstration only</AlertTitle>
         <AlertDescription>
@@ -44,10 +46,12 @@ export default function AdminUsersPage() {
         </AlertDescription>
       </Alert>
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid gap-5 lg:grid-cols-5">
         <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Create user</CardTitle>
+          <CardHeader className={CARD_HEADER_DIVIDED}>
+            <CardTitle>
+              <IconTitle icon={UserPlus}>Create user</IconTitle>
+            </CardTitle>
             <CardDescription>Enter a username and a password.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -85,7 +89,7 @@ export default function AdminUsersPage() {
                   </Button>
                 </div>
               </FormField>
-              <Button type="submit" className="w-full">
+              <Button type="submit" className={`w-full ${PRIMARY_GRADIENT}`}>
                 <UserPlus aria-hidden="true" />
                 Create user
               </Button>
@@ -94,8 +98,10 @@ export default function AdminUsersPage() {
         </Card>
 
         <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle>Users</CardTitle>
+          <CardHeader className={CARD_HEADER_DIVIDED}>
+            <CardTitle>
+              <IconTitle icon={Users}>Users</IconTitle>
+            </CardTitle>
             <CardDescription>Existing application users.</CardDescription>
           </CardHeader>
           <CardContent>

@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react'
 import { useRef } from 'react'
 import { PageHeader } from '@/components/common'
 import { NaturalLanguageSearch } from '@/components/search/NaturalLanguageSearch'
@@ -30,6 +31,7 @@ export default function SearchPage() {
   return (
     <>
       <PageHeader
+        icon={Search}
         title="Search Documents"
         description="Find documents by category, tags and date, then preview or download them as individual files or a ZIP."
       />
