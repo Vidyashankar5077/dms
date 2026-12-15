@@ -17,15 +17,15 @@ export function AppLayout() {
         Skip to main content
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r bg-sidebar lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-sidebar-border bg-linear-to-b from-sidebar to-[oklch(0.18_0.075_267)] lg:block">
         <SidebarNav />
       </aside>
 
       <MobileNav open={mobileNavOpen} onOpenChange={setMobileNavOpen} />
 
-      <div className="flex min-h-svh flex-col lg:pl-64">
+      <div className="flex min-h-svh flex-col lg:pl-60">
         <Header onOpenNav={() => setMobileNavOpen(true)} />
-        <main id="main-content" className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main id="main-content" className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-7xl">
             <Outlet />
           </div>

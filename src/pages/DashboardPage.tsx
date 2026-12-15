@@ -1,92 +1,68 @@
-import { ArrowRight, Briefcase, FileText, FolderOpen, Search, Upload, UserRound } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { EmptyState, PageHeader, PreviewNotice, StatCard } from '@/components/common'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { ROUTES } from '@/constants/routes'
-
-const QUICK_ACTIONS = [
-  {
-    title: 'Upload a document',
-    description: 'Add a PDF or image, assign a category and tag it for easy retrieval.',
-    to: ROUTES.upload,
-    icon: Upload,
-    cta: 'Upload document',
-  },
-  {
-    title: 'Search documents',
-    description: 'Filter by category, tags and date range, then preview or download results.',
-    to: ROUTES.search,
-    icon: Search,
-    cta: 'Search documents',
-  },
-] as const
-
-const STATS = [
-  { label: 'Total documents', icon: FolderOpen },
-  { label: 'Uploaded this month', icon: FileText },
-  { label: 'Personal', icon: UserRound },
-  { label: 'Professional', icon: Briefcase },
-] as const
+import { CalendarDays, FileText, Layers, UserRound } from 'lucide-react'
+import { ActionCards } from '@/components/dashboard/ActionCards'
+import { CategoryChartCard } from '@/components/dashboard/CategoryChartCard'
+import { DashboardHero } from '@/components/dashboard/DashboardHero'
+import { DashboardStatCard } from '@/components/dashboard/DashboardStatCard'
+import { RecentDocumentsCard } from '@/components/dashboard/RecentDocumentsCard'
+import { ShareBar } from '@/components/dashboard/ShareBar'
+import { RECENT_DOCUMENT_LIMIT, useDocumentCount, useRecentDocuments } from '@/hooks/useDashboardData'
 
 export default function DashboardPage() {
+  const total = useDocumentCount('total')
+  const month = useDocumentCount('month')
+  const personal = useDocumentCount('personal')
+  const professional = useDocumentCount('professional')
+  const recent = useRecentDocuments()
+
+  // A share needs two real numbers; otherwise no bar is drawn.
+  const share = (part: number | null | undefined) =>
+    typeof part === 'number' && typeof total.data === 'number' && total.data > 0 ? (part / total.data) * 100 : undefined
+  const shareBar = (part: number | null | undefined, barClassName: string) => {
+    const percent = share(part)
+    return percent === undefined ? undefined : <ShareBar percent={percent} label="of total" barClassName={barClassName} />
+  }
+
   return (
-    <>
-      <PageHeader
-        title="Dashboard"
-        description="Upload, organise and retrieve your documents from one place."
-      />
+    <div className="space-y-5">
+      <DashboardHero />
 
-      <PreviewNotice phase="Phase 4">
-        Document statistics are placeholders until search is connected to the backend.
-      </PreviewNotice>
-
-      <section aria-label="Quick actions" className="grid gap-4 md:grid-cols-2">
-        {QUICK_ACTIONS.map(({ title, description, to, icon: Icon, cta }) => (
-          <Card key={title}>
-            <CardHeader>
-              <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Icon className="size-5" aria-hidden="true" />
-              </div>
-              <CardTitle>{title}</CardTitle>
-              <CardDescription>{description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild>
-                <Link to={to}>
-                  {cta}
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
+      <section aria-label="Statistics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <DashboardStatCard label="Total Documents" icon={FileText} tone="blue" source={total} caption="All categories" />
+        <DashboardStatCard
+          label="Dated This Month"
+          icon={CalendarDays}
+          tone="green"
+          source={month}
+          caption="By document date, not upload date"
+        />
+        <DashboardStatCard
+          label="Personal"
+          icon={UserRound}
+          tone="violet"
+          source={personal}
+          footer={shareBar(personal.data, 'bg-chart-personal')}
+        />
+        <DashboardStatCard
+          label="Professional"
+          icon={Layers}
+          tone="sky"
+          source={professional}
+          footer={shareBar(professional.data, 'bg-chart-professional')}
+        />
       </section>
 
-      <section aria-label="Statistics" className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {STATS.map(({ label, icon }) => (
-          <StatCard key={label} label={label} value="—" hint="Not available yet" icon={icon} />
-        ))}
-      </section>
+      <ActionCards />
 
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Recent documents</CardTitle>
-          <CardDescription>The latest documents you have uploaded.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <EmptyState
-            icon={FileText}
-            title="No documents to show yet"
-            description="Recent uploads will appear here once the document service is connected."
-            action={
-              <Button asChild variant="outline">
-                <Link to={ROUTES.upload}>Upload your first document</Link>
-              </Button>
-            }
-          />
-        </CardContent>
-      </Card>
-    </>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <RecentDocumentsCard
+          isPending={recent.isPending}
+          error={recent.error}
+          rows={recent.data}
+          limit={RECENT_DOCUMENT_LIMIT}
+          onRetry={() => void recent.refetch()}
+        />
+        <CategoryChartCard personal={personal} professional={professional} />
+      </div>
+    </div>
   )
 }

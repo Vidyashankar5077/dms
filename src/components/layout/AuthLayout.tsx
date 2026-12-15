@@ -23,7 +23,7 @@ const FEATURES: readonly Feature[] = [
 export function AuthLayout() {
   return (
     <div className="grid min-h-svh lg:grid-cols-[1.45fr_1fr]">
-      <aside className="relative isolate overflow-hidden rounded-b-[2rem] bg-[linear-gradient(155deg,#08113d_0%,#0f1d6b_55%,#0a1548_100%)] px-6 pt-6 pb-16 text-white sm:px-10 sm:pt-8 lg:flex lg:flex-col lg:rounded-none lg:px-14 lg:py-12 xl:px-16">
+      <aside className="relative isolate overflow-hidden rounded-b-[2rem] bg-[linear-gradient(155deg,#08113d_0%,#0f1d6b_55%,#0a1548_100%)] px-6 pt-5 pb-14 text-white sm:px-10 sm:pt-6 lg:flex lg:flex-col lg:rounded-none lg:px-12 lg:py-10 xl:px-14">
         {/* Decorative background: soft glows and flowing lines */}
         <div
           aria-hidden="true"
@@ -47,43 +47,43 @@ export function AuthLayout() {
           ))}
         </svg>
 
-        <header className="flex items-center gap-4">
+        <header className="flex items-center gap-3">
           <AllsoftLogo />
-          <span aria-hidden="true" className="h-8 w-px bg-white/25" />
-          <span className="text-sm font-medium text-white/90 sm:text-base">Document Management System</span>
+          <span aria-hidden="true" className="h-6 w-px bg-white/25" />
+          <span className="text-xs font-medium text-white/85 sm:text-[13px]">Document Management System</span>
         </header>
 
-        <div className="relative mt-8 flex flex-1 flex-col justify-center lg:mt-12">
-          <h2 className="max-w-lg text-[1.65rem] leading-tight font-semibold tracking-tight sm:text-3xl lg:text-4xl xl:text-[2.75rem] xl:leading-[1.15]">
+        <div className="relative mt-6 flex flex-1 flex-col justify-center lg:mt-10">
+          <h2 className="max-w-md text-xl leading-tight font-semibold tracking-tight sm:text-2xl lg:text-[1.75rem] xl:text-[2rem] xl:leading-[1.2]">
             Manage, Organize &amp; Find Documents{' '}
             <span className="bg-linear-to-r from-[#a5b4fc] to-[#8b7cf6] bg-clip-text text-transparent">
               Effortlessly
             </span>
           </h2>
 
-          <p className="mt-5 hidden max-w-md text-base leading-relaxed text-white/80 lg:block">
+          <p className="mt-4 hidden max-w-sm text-[13px] leading-relaxed text-white/75 lg:block">
             A secure and intelligent document management platform for your personal and professional files.
           </p>
 
-          <ul className="mt-9 hidden max-w-[21rem] space-y-5 lg:block 2xl:max-w-sm">
+          <ul className="mt-8 hidden max-w-[18rem] space-y-4 lg:block 2xl:max-w-xs">
             {FEATURES.map(({ icon: Icon, title, description }) => (
-              <li key={title} className="flex items-center gap-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] ring-1 ring-white/15 backdrop-blur-sm">
-                  <Icon className="size-5 text-white/90" aria-hidden="true" />
+              <li key={title} className="flex items-center gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] ring-1 ring-white/15 backdrop-blur-sm">
+                  <Icon className="size-4 text-white/90" aria-hidden="true" />
                 </span>
                 <span>
-                  <span className="block text-base font-semibold">{title}</span>
-                  <span className="mt-0.5 block text-sm leading-snug text-white/70">{description}</span>
+                  <span className="block text-[13px] font-semibold">{title}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-white/65">{description}</span>
                 </span>
               </li>
             ))}
           </ul>
 
-          <AuthIllustration className="pointer-events-none absolute top-1/2 right-[-1rem] hidden w-[19rem] -translate-y-1/2 xl:block 2xl:right-2 2xl:w-[27rem]" />
+          <AuthIllustration className="pointer-events-none absolute top-1/2 right-[-0.5rem] hidden w-[14rem] -translate-y-1/2 xl:block 2xl:right-2 2xl:w-[19rem]" />
         </div>
 
-        <div aria-hidden="true" className="mt-10 hidden items-center justify-center gap-2 lg:flex">
-          <span className="h-1.5 w-5 rounded-full bg-white" />
+        <div aria-hidden="true" className="mt-8 hidden items-center justify-center gap-1.5 lg:flex">
+          <span className="h-1 w-4 rounded-full bg-white" />
           <span className="size-1.5 rounded-full bg-white/40" />
           <span className="size-1.5 rounded-full bg-white/40" />
         </div>
@@ -97,7 +97,7 @@ export function AuthLayout() {
             <path d="M0 175C160 120 330 110 480 150S660 170 700 130V200H0Z" fill="#aeb4f6" opacity="0.3" />
           </svg>
         </div>
-        <div className="relative z-10 -mt-12 w-full max-w-[34rem] lg:mt-0">
+        <div className="relative z-10 -mt-12 w-full max-w-[26rem] lg:mt-0">
           <Outlet />
         </div>
       </main>

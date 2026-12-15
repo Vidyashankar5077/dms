@@ -7,6 +7,9 @@ export const queryKeys = {
     all: ['documents'] as const,
     /** One page of results; the request body is the whole identity. */
     search: (request: SearchRequest) => ['documents', 'search', request] as const,
+    /** Dashboard figures. Never `'search'` in position 1, so optimistic-upload patching skips them. */
+    dashboardCount: (scope: string, period: string) => ['documents', 'dashboard', 'count', scope, period] as const,
+    dashboardRecent: (limit: number) => ['documents', 'dashboard', 'recent', limit] as const,
   },
   /** Loaded document bytes (preview and single download). */
   files: {

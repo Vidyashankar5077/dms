@@ -22,7 +22,7 @@ interface FormFieldProps {
  */
 export function FormField({ id, label, error, hint, required, className, labelClassName, children }: FormFieldProps) {
   return (
-    <div className={cn('space-y-2', className)}>
+    <div className={cn('space-y-1.5', className)}>
       <Label htmlFor={id} className={labelClassName}>
         {label}
         {required ? (
@@ -33,11 +33,11 @@ export function FormField({ id, label, error, hint, required, className, labelCl
       </Label>
       {children}
       {error ? (
-        <p id={`${id}-message`} role="alert" className="text-sm text-destructive">
+        <p id={`${id}-message`} role="alert" className="text-xs text-destructive">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-message`} className="text-sm text-muted-foreground">
+        <p id={`${id}-message`} className="text-xs text-muted-foreground">
           {hint}
         </p>
       ) : null}

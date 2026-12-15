@@ -1,4 +1,4 @@
-import { LogOut, UserRound } from 'lucide-react'
+import { ChevronDown, LogOut, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
@@ -25,18 +25,19 @@ export function UserMenu() {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="h-10 gap-2 px-1.5 sm:px-2" aria-label="Open user menu">
-            <Avatar size="sm">
-              <AvatarFallback>
-                <UserRound className="size-4" aria-hidden="true" />
+            <Avatar size="sm" className="size-7">
+              <AvatarFallback className="bg-linear-to-br from-primary to-[oklch(0.45_0.21_268)] text-primary-foreground">
+                <UserRound className="size-3.5" aria-hidden="true" />
               </AvatarFallback>
             </Avatar>
             <span className="hidden text-left leading-tight sm:block">
-              <span className="block text-sm font-medium">{masked}</span>
-              <span className="block text-xs text-muted-foreground">Signed in</span>
+              <span className="block text-[13px] font-semibold">{masked}</span>
+              <span className="block text-[11px] text-muted-foreground">Signed in</span>
             </span>
+            <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuLabel className="font-normal">
             <span className="block text-xs text-muted-foreground">Signed in as</span>
             <span className="block text-sm font-medium">{masked}</span>

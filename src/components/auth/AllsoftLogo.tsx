@@ -11,7 +11,7 @@ export function AllsoftLogo({ className }: AllsoftLogoProps) {
 
   return (
     <span className={cn('inline-flex items-center gap-2 text-white', className)}>
-      <svg viewBox="0 0 40 36" className="h-7 w-8" aria-hidden="true">
+      <svg viewBox="0 0 40 36" className="h-5 w-6" aria-hidden="true">
         <defs>
           <linearGradient id={gradientId} x1="4" y1="34" x2="36" y2="2" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="#38bdf8" />
@@ -22,7 +22,7 @@ export function AllsoftLogo({ className }: AllsoftLogoProps) {
         <path d="M20 2 38 34H26.5L20 22.5 13.5 34H2L20 2Z" fill={`url(#${gradientId})`} />
         <path d="M20 14.5 26 25.5H14L20 14.5Z" fill="#0a1445" opacity="0.35" />
       </svg>
-      <span className="text-2xl font-semibold tracking-tight">allsoft</span>
+      <span className="text-xl font-semibold tracking-tight">allsoft</span>
     </span>
   )
 }

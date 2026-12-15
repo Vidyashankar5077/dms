@@ -25,18 +25,18 @@ type Step = LoginStep
 /** Client-side cooldown before "Resend OTP" is offered again (UX only). */
 const RESEND_COOLDOWN_SECONDS = 30
 
-const LABEL_CLASS = 'text-base font-semibold'
-const INPUT_CLASS = 'h-12 rounded-xl bg-white pl-11 text-base shadow-xs'
+const LABEL_CLASS = 'text-[13px] font-medium'
+const INPUT_CLASS = 'h-10 rounded-lg bg-white pl-9 text-sm shadow-xs'
 const PRIMARY_BUTTON_CLASS =
-  'h-12 w-full rounded-xl bg-linear-to-r from-[#3f51e0] to-[#6a4fe0] text-base font-semibold text-white shadow-lg shadow-indigo-500/25 hover:brightness-110'
-const SECONDARY_BUTTON_CLASS = 'h-10 rounded-lg px-3 text-sm font-medium text-muted-foreground'
+  'h-10 w-full rounded-lg bg-linear-to-r from-[#3f51e0] to-[#6a4fe0] text-sm font-medium text-white shadow-md shadow-indigo-500/20 hover:brightness-110'
+const SECONDARY_BUTTON_CLASS = 'h-8 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground'
 
 /** Input with a leading icon. The icon is decorative; the label names the control. */
 function IconInput({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <div className="relative">
       <Icon
-        className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
         aria-hidden="true"
       />
       {children}
@@ -46,8 +46,8 @@ function IconInput({ icon: Icon, children }: { icon: LucideIcon; children: React
 
 function InfoNote({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl bg-primary/[0.07] px-4 py-3.5 text-sm leading-relaxed text-primary">
-      <Info className="mt-0.5 size-[18px] shrink-0" aria-hidden="true" />
+    <div className="flex items-start gap-2.5 rounded-lg bg-primary/[0.07] px-3.5 py-3 text-xs leading-relaxed text-primary">
+      <Info className="mt-px size-4 shrink-0" aria-hidden="true" />
       <p>{children}</p>
     </div>
   )
@@ -73,7 +73,7 @@ function MobileStep({ defaultValue, isPending, error, onSubmit }: MobileStepProp
   })
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
       {error ? <ApiErrorAlert error={error} title="Could not send OTP" /> : null}
       <FormField
         id="mobileNumber"
@@ -146,7 +146,7 @@ function OtpStep({
   const busy = isVerifying || isResending
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
       {verifyError && !otpRejected ? <ApiErrorAlert error={verifyError} title="Could not sign you in" /> : null}
       {resendError ? <ApiErrorAlert error={resendError} title="Could not resend OTP" /> : null}
       <FormField
@@ -227,19 +227,19 @@ export default function LoginPage() {
   }
 
   return (
-    <Card className="gap-7 rounded-3xl bg-white shadow-[0_24px_70px_-20px_rgba(45,55,150,0.35)] ring-1 ring-white [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(10)]">
-      <CardHeader className="justify-items-center gap-2 text-center">
-        <span className="mb-2 flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-sm ring-1 ring-primary/10">
-          <FolderOpen className="size-7" aria-hidden="true" />
+    <Card className="gap-5 rounded-2xl bg-white shadow-[0_20px_50px_-20px_rgba(45,55,150,0.3)] ring-1 ring-white [--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(8)]">
+      <CardHeader className="justify-items-center gap-1.5 text-center">
+        <span className="mb-1.5 flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-sm ring-1 ring-primary/10">
+          <FolderOpen className="size-5" aria-hidden="true" />
         </span>
         <CardTitle>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-[1.65rem]">Document Management System</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Document Management System</h1>
         </CardTitle>
-        <CardDescription className="text-base">
+        <CardDescription className="text-[13px]">
           {step === 'mobile' ? 'Sign in to your account using OTP' : 'Enter the one-time password to continue'}
         </CardDescription>
       </CardHeader>
-      <CardContent className="gap-7">
+      <CardContent className="gap-5">
         <LoginStepper current={step} />
         {step === 'mobile' ? (
           <MobileStep
