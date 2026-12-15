@@ -8,7 +8,7 @@ runtime schema validation, and an offline cache.
 
 | | |
 |---|---|
-| GitHub repository | `<add the repository URL here>` |
+| GitHub repository | https://github.com/Vidyashankar5077/dms |
 | Live deployment (Vercel) | `<add the production URL here>` |
 
 > **Read this first: two things the backend does not let me finish**
@@ -62,8 +62,8 @@ runtime schema validation, and an offline cache.
 Requirements: **Node.js 22.12 or newer** (Vitest and Vite require it) and npm.
 
 ```bash
-git clone <repository-url>
-cd <repository-folder>
+git clone https://github.com/Vidyashankar5077/dms.git
+cd dms
 npm install
 cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
 npm run dev              # http://localhost:5173

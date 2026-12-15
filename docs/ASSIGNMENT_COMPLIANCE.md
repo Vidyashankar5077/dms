@@ -14,7 +14,7 @@ from the real Allsoft backend**, because that needs a registered mobile number a
 
 | Req | Status | Evidence |
 |---|---|---|
-| 1.1 React + TypeScript project, repository URL at the start | ✅ / user action | Vite + React 19 + strict TypeScript. The repository URL placeholder is at the top of the README: **fill it in** |
+| 1.1 React + TypeScript project, repository URL at the start | ✅ | Vite + React 19 + strict TypeScript. Repository URL at the top of the README: https://github.com/Vidyashankar5077/dms |
 | 1.2 Routing, components, services | ✅ | React Router 7 with lazy, protected routes; `components/`, `services/`, `adapters/`, `hooks/` layers; layering enforced by `architecture.test.ts` |
 
 ## Section 2: Registration and login
