@@ -1,3 +1,4 @@
+import { env } from '@/config/env'
 import { ApiError } from '@/services/errors'
 import { describeShapeJson, isRecord } from '@/utils/shape'
 
@@ -23,17 +24,34 @@ import { describeShapeJson, isRecord } from '@/utils/shape'
  * the ones the same API uses in its upload request, on the guess that rows
  * echo them. `null` = key name unknown; the field is left unmapped.
  */
-export const ROW_FIELD_KEYS = {
-  id: null,
-  fileName: null,
-  fileUrl: null,
+export interface RowFieldKeys {
+  id: readonly string[] | null
+  fileName: readonly string[] | null
+  fileUrl: readonly string[] | null
+  majorHead: readonly string[] | null
+  minorHead: readonly string[] | null
+  documentDate: readonly string[] | null
+  remarks: readonly string[] | null
+  tags: readonly string[] | null
+  uploadedBy: readonly string[] | null
+}
+
+/** A key the deployer named in the environment, or "unmapped" (`null`). */
+const configured = (key: string | undefined): readonly string[] | null => (key ? [key] : null)
+
+export const ROW_FIELD_KEYS: RowFieldKeys = {
+  // Unknown until a real row is seen; mapped only when named in the environment
+  // (VITE_SEARCH_ID_KEY / VITE_SEARCH_FILE_NAME_KEY / VITE_SEARCH_FILE_URL_KEY).
+  id: configured(env.searchFieldKeys.id),
+  fileName: configured(env.searchFieldKeys.fileName),
+  fileUrl: configured(env.searchFieldKeys.fileUrl),
   majorHead: ['major_head'],
   minorHead: ['minor_head'],
   documentDate: ['document_date'],
   remarks: ['document_remarks'],
   tags: ['tags'],
   uploadedBy: ['uploaded_by', 'user_id'],
-} as const satisfies Record<string, readonly string[] | null>
+}
 
 /**
  * Where the total row count lives (assumption A-16/A-23). `start`/`length` are
@@ -115,15 +133,20 @@ function extractEnvelope(raw: unknown): { list: unknown[]; total: number | undef
   return undefined
 }
 
-const CONSUMED_KEYS: ReadonlySet<string> = new Set(
-  Object.values(ROW_FIELD_KEYS).flatMap((keys) => (keys ? [...keys] : [])),
-)
+function consumedKeys(keys: RowFieldKeys): ReadonlySet<string> {
+  return new Set(Object.values(keys).flatMap((list) => (list ? [...list] : [])))
+}
 
 /**
  * @param raw   the response body (already past the `status:false` check)
  * @param start the request's row offset, used only to build positional keys
  */
-export function adaptSearchResponse(raw: unknown, start: number): SearchResultPage {
+export function adaptSearchResponse(
+  raw: unknown,
+  start: number,
+  keys: RowFieldKeys = ROW_FIELD_KEYS,
+): SearchResultPage {
+  const consumed = consumedKeys(keys)
   const envelope = extractEnvelope(raw)
   if (!envelope) {
     throw unexpected('The search results came back in an unrecognised format.', raw)
@@ -139,20 +162,20 @@ export function adaptSearchResponse(raw: unknown, start: number): SearchResultPa
     if (!isRecord(item)) throw unexpected('A search result row was not an object.', sample)
 
     const record: Omit<DocumentRecord, 'key'> = {
-      id: toText(pick(item, ROW_FIELD_KEYS.id)),
-      fileName: toText(pick(item, ROW_FIELD_KEYS.fileName)),
-      fileUrl: toText(pick(item, ROW_FIELD_KEYS.fileUrl)),
-      majorHead: toText(pick(item, ROW_FIELD_KEYS.majorHead)),
-      minorHead: toText(pick(item, ROW_FIELD_KEYS.minorHead)),
-      documentDate: toText(pick(item, ROW_FIELD_KEYS.documentDate)),
-      remarks: toText(pick(item, ROW_FIELD_KEYS.remarks)),
-      tags: toTags(pick(item, ROW_FIELD_KEYS.tags), sample),
-      uploadedBy: toText(pick(item, ROW_FIELD_KEYS.uploadedBy)),
+      id: toText(pick(item, keys.id)),
+      fileName: toText(pick(item, keys.fileName)),
+      fileUrl: toText(pick(item, keys.fileUrl)),
+      majorHead: toText(pick(item, keys.majorHead)),
+      minorHead: toText(pick(item, keys.minorHead)),
+      documentDate: toText(pick(item, keys.documentDate)),
+      remarks: toText(pick(item, keys.remarks)),
+      tags: toTags(pick(item, keys.tags), sample),
+      uploadedBy: toText(pick(item, keys.uploadedBy)),
     }
     recognisedFields += Object.entries(record).filter(([, v]) =>
       Array.isArray(v) ? v.length > 0 : v !== undefined,
     ).length
-    for (const key of Object.keys(item)) if (!CONSUMED_KEYS.has(key)) unmapped.add(key)
+    for (const key of Object.keys(item)) if (!consumed.has(key)) unmapped.add(key)
     records.push(record)
   }
 

@@ -1,17 +1,32 @@
 import type { UseQueryResult } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Download, FileSearch, Loader2, SearchX } from 'lucide-react'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import type { SearchResultPage } from '@/adapters/searchAdapters'
-import { ApiErrorAlert, EmptyState } from '@/components/common'
+import { ApiErrorAlert, ConfirmDialog, EmptyState } from '@/components/common'
+import { DocumentPreviewDialog } from '@/components/documents/DocumentPreviewDialog'
 import { DocumentResultsTable } from '@/components/documents/DocumentResultsTable'
+import { FileAccessBanner } from '@/components/documents/FileAccessBanner'
 import { ResultsPagination } from '@/components/documents/ResultsPagination'
 import { ResultsSkeleton } from '@/components/documents/ResultsSkeleton'
+import { ZipProgressDialog } from '@/components/documents/ZipProgressDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { env } from '@/config/env'
 import { useRowSelection } from '@/hooks/useRowSelection'
+import { useZipDownload, zipBaseName } from '@/hooks/useZipDownload'
+import { queryKeys } from '@/lib/queryKeys'
 import type { SearchRequest } from '@/schemas/api/search'
+import { FileAccessError } from '@/services/fileErrors'
+import { loadFile, saveBlob } from '@/services/fileService'
+import { getFileSource, isAccessible, resolveFileUrl, sourceCacheKey, type FileSource } from '@/services/fileSource'
+import { collectAllResults } from '@/services/searchAll'
 import { pageToStart } from '@/utils/pagination'
 import { hasActiveFilters, type SearchState } from '@/utils/searchParams'
+
+/** Above this many files, ask before starting a ZIP (it downloads them all). */
+const ZIP_CONFIRM_THRESHOLD = 200
 
 interface SearchResultsProps {
   state: SearchState
@@ -32,9 +47,97 @@ export function SearchResults({
   const rows = useMemo(() => data?.rows ?? [], [data])
   const keys = useMemo(() => rows.map((row) => row.key), [rows])
   const { selected, toggle, toggleAll, clear } = useRowSelection(JSON.stringify(request), keys)
+  const queryClient = useQueryClient()
+
+  const [demoOn, setDemoOn] = useState(false)
+  const [previewKey, setPreviewKey] = useState<string | null>(null)
+  const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(() => new Set())
+  const [confirmZip, setConfirmZip] = useState(false)
+  const zip = useZipDownload()
+
+  const sourceOf = useCallback(
+    (row: Parameters<typeof getFileSource>[0]): FileSource => getFileSource(row, { demoEnabled: demoOn }),
+    [demoOn],
+  )
+  const sources = useMemo(() => new Map(rows.map((row) => [row.key, sourceOf(row)])), [rows, sourceOf])
+  const accessibleKeys = useMemo(
+    () => new Set(rows.filter((row) => isAccessible(sources.get(row.key) as FileSource)).map((row) => row.key)),
+    [rows, sources],
+  )
+  const withoutRealFile = rows.filter((row) => !resolveFileUrl(row.fileUrl, env.fileBaseUrl).ok).length
 
   const filtered = hasActiveFilters(state.filters)
   const total = data?.total
+
+  // --- single download / preview ------------------------------------------
+  const downloadKey = useCallback(
+    async (key: string) => {
+      const source = sources.get(key)
+      if (!source || !isAccessible(source)) return
+      setBusyKeys((prev) => new Set(prev).add(key))
+      try {
+        const file = await queryClient.fetchQuery({
+          queryKey: queryKeys.files.one(sourceCacheKey(source)),
+          queryFn: ({ signal }) => loadFile(source, signal),
+          staleTime: Infinity,
+          gcTime: 2 * 60_000,
+          // A missing or refused file fails the same way again.
+          retry: false,
+        })
+        saveBlob(file.blob, file.fileName)
+        toast.success(`Downloaded ${file.fileName}`, {
+          description: source.kind === 'demo' ? 'Demo file: generated in your browser.' : undefined,
+        })
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : 'The file could not be downloaded.'
+        toast.error('Download failed', {
+          description: message,
+          // A blocked cross-origin read still lets the browser open the address itself.
+          action:
+            source.kind === 'remote' && cause instanceof FileAccessError && cause.kind === 'network'
+              ? { label: 'Open file', onClick: () => window.open(source.url, '_blank', 'noopener,noreferrer') }
+              : undefined,
+        })
+      } finally {
+        setBusyKeys((prev) => {
+          const next = new Set(prev)
+          next.delete(key)
+          return next
+        })
+      }
+    },
+    [queryClient, sources],
+  )
+  const openPreview = useCallback((key: string) => setPreviewKey(key), [])
+
+  const previewIndex = previewKey ? rows.findIndex((row) => row.key === previewKey) : -1
+  const previewRow = previewIndex >= 0 ? (rows[previewIndex] ?? null) : null
+  const stepPreview = (delta: number) => {
+    const next = rows[previewIndex + delta]
+    if (next) setPreviewKey(next.key)
+  }
+
+  // --- ZIP ------------------------------------------------------------------
+  const selectedCount = selected.size
+  const zipTargetCount = selectedCount > 0 ? selectedCount : (total ?? rows.length)
+
+  const runZip = () => {
+    if (selectedCount > 0) {
+      const chosen = rows.filter((row) => selected.has(row.key))
+      void zip.start({
+        baseName: zipBaseName('selected-documents'),
+        collect: async () => ({ rows: chosen, truncated: false }),
+        getSource: sourceOf,
+      })
+    } else {
+      void zip.start({
+        baseName: zipBaseName('documents'),
+        collect: (signal, onProgress) => collectAllResults(state.filters, { signal, onProgress }),
+        getSource: sourceOf,
+      })
+    }
+  }
+  const requestZip = () => (zipTargetCount > ZIP_CONFIRM_THRESHOLD ? setConfirmZip(true) : runZip())
 
   return (
     <Card className="mt-6" aria-busy={isFetching}>
@@ -47,16 +150,20 @@ export function SearchResults({
         </CardTitle>
         <CardDescription aria-live="polite">{describeCount(search, state, total)}</CardDescription>
         <div className="col-start-2 row-span-2 row-start-1 flex items-center gap-2 self-start justify-self-end">
-          {selected.size > 0 ? (
+          {selectedCount > 0 ? (
             <Button variant="ghost" size="sm" onClick={clear}>
-              Clear selection ({selected.size})
+              Clear selection ({selectedCount})
             </Button>
           ) : null}
-          {/* Download is wired in Phase 5 (needs the file URL from real rows). */}
-          <Button variant="outline" disabled title="Available once downloads are connected">
+          <Button
+            variant="outline"
+            onClick={requestZip}
+            disabled={zip.isRunning || rows.length === 0}
+            title={rows.length === 0 ? 'There is nothing to download' : undefined}
+          >
             <Download aria-hidden="true" />
             <span className="hidden sm:inline">
-              {selected.size > 0 ? `Download ${selected.size} as ZIP` : 'Download all as ZIP'}
+              {selectedCount > 0 ? `Download ${selectedCount} as ZIP` : 'Download all as ZIP'}
             </span>
             <span className="sm:hidden">ZIP</span>
           </Button>
@@ -64,6 +171,16 @@ export function SearchResults({
       </CardHeader>
 
       <CardContent className="px-0">
+        {data && rows.length > 0 ? (
+          <FileAccessBanner
+            withoutFile={withoutRealFile}
+            total={rows.length}
+            demoAvailable={env.demoFilesEnabled}
+            demoOn={demoOn}
+            onToggleDemo={() => setDemoOn((on) => !on)}
+          />
+        ) : null}
+
         {isPending ? (
           <ResultsSkeleton rows={Math.min(state.pageSize, 8)} />
         ) : isError && !data ? (
@@ -88,6 +205,10 @@ export function SearchResults({
               selectedKeys={selected}
               onToggleRow={toggle}
               onToggleAll={toggleAll}
+              accessibleKeys={accessibleKeys}
+              busyKeys={busyKeys}
+              onPreview={openPreview}
+              onDownload={downloadKey}
               stale={isPlaceholderData}
             />
             <ResultsPagination
@@ -103,6 +224,28 @@ export function SearchResults({
           </>
         ) : null}
       </CardContent>
+
+      <DocumentPreviewDialog
+        row={previewRow}
+        source={previewRow ? (sources.get(previewRow.key) ?? null) : null}
+        position={previewRow ? { index: previewIndex + 1, count: rows.length } : null}
+        onClose={() => setPreviewKey(null)}
+        onPrevious={() => stepPreview(-1)}
+        onNext={() => stepPreview(1)}
+        onDownload={() => previewRow && void downloadKey(previewRow.key)}
+        downloading={previewRow ? busyKeys.has(previewRow.key) : false}
+      />
+
+      <ConfirmDialog
+        open={confirmZip}
+        onOpenChange={setConfirmZip}
+        title={`Download ${zipTargetCount.toLocaleString()} files as one ZIP?`}
+        description="Every file is downloaded and compressed in the background. This can take a while and uses memory; you can cancel at any time."
+        confirmLabel="Create ZIP"
+        onConfirm={runZip}
+      />
+
+      <ZipProgressDialog state={zip.state} onCancel={zip.cancel} onClose={zip.dismiss} />
     </Card>
   )
 }

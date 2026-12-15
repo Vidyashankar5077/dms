@@ -9,4 +9,14 @@ interface ImportMetaEnv {
   readonly VITE_MINOR_HEADS_PERSONAL?: string
   /** Optional comma-separated override for the Professional minor-head departments. */
   readonly VITE_MINOR_HEADS_PROFESSIONAL?: string
+  /** Optional: field of a search row holding the document id. */
+  readonly VITE_SEARCH_ID_KEY?: string
+  /** Optional: field of a search row holding the file name. */
+  readonly VITE_SEARCH_FILE_NAME_KEY?: string
+  /** Optional: field of a search row holding the file URL (enables real preview/download). */
+  readonly VITE_SEARCH_FILE_URL_KEY?: string
+  /** Optional: origin used to resolve relative file URLs. */
+  readonly VITE_FILE_BASE_URL?: string
+  /** Optional: "false" hides the demo-files option (default "true"). */
+  readonly VITE_DEMO_FILES?: string
 }

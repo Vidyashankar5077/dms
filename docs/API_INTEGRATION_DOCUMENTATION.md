@@ -295,6 +295,9 @@ These must **not** be treated as confirmed. Each gets a `// ASSUMPTION(A-n)` mar
 | A-22 | Row field names echo the upload request keys (`major_head`, `minor_head`, `document_date`, `document_remarks`, `tags[{tag_name}]`, `user_id`/`uploaded_by`). Id, file name and file URL key names are unknown and left unmapped. | `ROW_FIELD_KEYS` | Phase 4 |
 | A-23 | The envelope is `{ data: [...] }` (or a bare array); the total is DataTables-style `recordsFiltered` then `recordsTotal`, and may be absent. | `adaptSearchResponse` | Phase 4 |
 | A-24 | An all-empty request lists every document the token can see (it is the Postman default). | `useDocumentSearch` | Phase 4 |
+| A-25 | A search row carries a usable http(s) file URL in a top-level field (name unknown; set `VITE_SEARCH_FILE_URL_KEY`). | `getFileSource` | Phase 5 |
+| A-26 | The file host answers a plain cross-origin `GET` (CORS) without the `token` header or cookies. Not verified; failures are reported with the cause that can be told apart. | `loadFile`, `zip.worker.ts` | Phase 5 |
+| A-27 | Fetched bytes are the document itself (PDF or image). Type is taken from the bytes, not the URL, name or Content-Type. | `detectFileFromBytes` | Phase 5 |
 
 ---
 
@@ -459,3 +462,29 @@ validated with Zod, cross-tab sign-out sync, route guards with an open-redirect-
 1. Open `/search` in dev, expand **Developer: response structure** under the table (or the error's **Technical details**) and paste it (keys and types only).
 2. Tell me which key holds the document id, file name and file URL, and whether the total is reported.
 3. Check how a search with no matches responds, and the maximum accepted `length`.
+
+---
+
+## 13. Phase 5 (preview, download, ZIP) status
+
+**Finding: the API provides no usable file access that can be confirmed.**
+
+- The Postman collection has no download or preview endpoint, and its search response has never been observed, so whether a row carries a file URL is **unknown** (A-25).
+- Nothing was invented: no endpoint is called, no field name is guessed. The file URL / file name / id fields are mapped only when named in the environment (`VITE_SEARCH_FILE_URL_KEY`, `VITE_SEARCH_FILE_NAME_KEY`, `VITE_SEARCH_ID_KEY`; relative URLs resolve against `VITE_FILE_BASE_URL`).
+- With none set, every row reports `unavailable` and the UI says so. **Real download integration is therefore NOT claimed.** The pipeline itself (fetch, preview, download, ZIP in a worker) was exercised in a browser against a local test file server, not the Allsoft host.
+- **Labelled demo fallback:** `src/demo/` generates stand-in files; it is opt-in per session via a button, and every place that shows or saves one says it is a demo.
+
+| Condition | Behaviour |
+|---|---|
+| Row has no file URL | Preview/download disabled with a tooltip; page banner explains; ZIP skips it and reports the count |
+| URL is not http(s) (`javascript:`, `data:`, …) | Rejected as `invalid-url`, never fetched or linked |
+| Relative URL, no base configured | `relative-url`, unavailable |
+| HTTP 401/403 | "The file server refused access" (the file host may want the `token` header: unverified) |
+| HTTP 404/410 | "The file was not found on the server" |
+| Network error / CORS | "could not be reached … or does not allow this site to read it". Preview/toast offer **Open in new tab**, which needs no CORS |
+| Fetched bytes are not PDF/image | "Preview is not available for this file type"; download still offered |
+
+**To finish this phase with a real login**
+1. From the search response (dev panel on `/search`), tell me the field that holds the file URL (and file name, id).
+2. Open one URL in a new tab, then run `fetch(url)` from the app's origin: report whether it loads, its `Content-Type`, and whether CORS blocks it.
+3. Check whether the file host needs the `token` header (a 401/403 from the fetch).

@@ -13,6 +13,7 @@ export function ResultsSkeleton({ rows = 8 }: { rows?: number }) {
             <TableHead className="hidden md:table-cell">Category</TableHead>
             <TableHead className="hidden md:table-cell">Date</TableHead>
             <TableHead className="hidden lg:table-cell">Tags</TableHead>
+            <TableHead className="w-24" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -38,6 +39,9 @@ export function ResultsSkeleton({ rows = 8 }: { rows?: number }) {
               </TableCell>
               <TableCell className="hidden lg:table-cell">
                 <Skeleton className="h-5 w-28" />
+              </TableCell>
+              <TableCell className="pr-4">
+                <Skeleton className="ml-auto h-7 w-16" />
               </TableCell>
             </TableRow>
           ))}

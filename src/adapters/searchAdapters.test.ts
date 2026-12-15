@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isApiError } from '@/services/errors'
-import { adaptSearchResponse } from './searchAdapters'
+import { adaptSearchResponse, ROW_FIELD_KEYS } from './searchAdapters'
 
 /**
  * These fixtures are SYNTHETIC: they exercise the adapter's rules against the
@@ -105,5 +105,31 @@ describe('adaptSearchResponse', () => {
     expect(isApiError(failure(null))).toBe(true)
     expect(isApiError(failure('ok'))).toBe(true)
     expect(isApiError(failure({ data: 'none' }))).toBe(true)
+  })
+})
+
+describe('configurable id / file keys', () => {
+  const keys = { ...ROW_FIELD_KEYS, id: ['doc_id'], fileName: ['name'], fileUrl: ['file_path'] }
+
+  it('leaves id, file name and file URL unmapped unless the environment names them', () => {
+    expect(ROW_FIELD_KEYS.id).toBeNull()
+    expect(ROW_FIELD_KEYS.fileName).toBeNull()
+    expect(ROW_FIELD_KEYS.fileUrl).toBeNull()
+  })
+
+  it('maps them from the configured field names and uses the id as the row key', () => {
+    const page = adaptSearchResponse(
+      { data: [{ ...row, doc_id: 41, name: 'a.pdf', file_path: 'https://f.test/a.pdf' }, { ...row, doc_id: 42 }] },
+      0,
+      keys,
+    )
+    expect(page.rows[0]).toMatchObject({ id: '41', key: '41', fileName: 'a.pdf', fileUrl: 'https://f.test/a.pdf' })
+    expect(page.rows[1]).toMatchObject({ id: '42', fileUrl: undefined })
+    expect(page.unmappedKeys).toEqual([])
+  })
+
+  it('falls back to positional keys if ids repeat', () => {
+    const page = adaptSearchResponse({ data: [{ ...row, doc_id: 1 }, { ...row, doc_id: 1 }] }, 10, keys)
+    expect(page.rows.map((r) => r.key)).toEqual(['row-10', 'row-11'])
   })
 })

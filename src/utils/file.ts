@@ -64,3 +64,42 @@ export function formatFileSize(bytes: number): string {
   }
   return `${size.toFixed(size < 10 ? 1 : 0)} ${units[unit]}`
 }
+
+export type DetectedFile =
+  | { kind: 'pdf'; mime: 'application/pdf'; extension: 'pdf' }
+  | { kind: 'image'; mime: string; extension: string }
+
+const startsWith = (bytes: Uint8Array, signature: readonly number[], offset = 0): boolean =>
+  signature.every((b, i) => bytes[offset + i] === b)
+
+/**
+ * Identifies a PDF or a previewable image from its leading bytes. Unlike
+ * `sniffFileKind` it also reports the exact MIME type and extension, and it is
+ * synchronous and DOM-free so a Web Worker can use it too.
+ * SVG and HTML are deliberately NOT recognised: they can carry script, so they
+ * are never previewed.
+ */
+export function detectFileFromBytes(bytes: Uint8Array): DetectedFile | null {
+  const head = bytes.subarray(0, 1024)
+  for (let i = 0; i + 5 <= head.length; i += 1) {
+    if (startsWith(head, [0x25, 0x50, 0x44, 0x46, 0x2d], i)) {
+      return { kind: 'pdf', mime: 'application/pdf', extension: 'pdf' }
+    }
+  }
+  if (startsWith(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
+    return { kind: 'image', mime: 'image/png', extension: 'png' }
+  }
+  if (startsWith(head, [0xff, 0xd8, 0xff])) return { kind: 'image', mime: 'image/jpeg', extension: 'jpg' }
+  if (ascii(head, 0, 'GIF87a') || ascii(head, 0, 'GIF89a')) {
+    return { kind: 'image', mime: 'image/gif', extension: 'gif' }
+  }
+  if (ascii(head, 0, 'RIFF') && ascii(head, 8, 'WEBP')) {
+    return { kind: 'image', mime: 'image/webp', extension: 'webp' }
+  }
+  if (ascii(head, 0, 'BM')) return { kind: 'image', mime: 'image/bmp', extension: 'bmp' }
+  return null
+}
+
+export async function detectFile(blob: Blob): Promise<DetectedFile | null> {
+  return detectFileFromBytes(await readHead(blob, 1024))
+}

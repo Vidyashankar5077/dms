@@ -4,9 +4,12 @@ React + TypeScript frontend for the Allsoft Document Management System assignmen
 Users sign in with a mobile OTP, upload and tag documents, search and filter them,
 preview PDFs and images, and download files individually or as a ZIP.
 
-> **Status: Phase 4 (document search).** Layout, routing, design system, OTP login flow,
-> protected routes, the document upload form, document search and the static admin demo are in
-> place. Preview/download and the advanced features are **not yet connected**.
+> **Status: Phase 5 (preview and download).** Layout, routing, design system, OTP login flow,
+> protected routes, document upload, document search, preview, download and ZIP are built, and the
+> static admin demo is in place. Preview/download/ZIP work end to end from a **file URL in a search
+> row**, but the API has no download endpoint and the search response has not been observed, so
+> that URL is not mapped yet (see "Preview, download and ZIP"). The advanced features of Phase 6 are
+> not yet built.
 > **Known blocker:** the shape of the `validateOTP` success response has not been verified, so
 > sign-in intentionally fails closed until `VALIDATE_OTP_TOKEN_PATH` in
 > `src/adapters/authAdapters.ts` is set from a real response (see the API documentation, A-1).
@@ -86,9 +89,19 @@ The API has no endpoint for category master data, so Minor Head lists are static
 - `POST /searchDocumentEntry` is called on load (all documents) and on every Search, page or page-size change. `start` is a row offset: page 3 at 25 rows is `start: 50, length: 25`.
 - **State lives in the URL** (`/search?q=…&major=…&minor=…&tag=…&from=…&to=…&page=…&size=…`), so refresh, back/forward and shared links restore the same results. Invalid or hand-edited values fall back to defaults.
 - Loading skeletons, empty (no matches / no documents / page past the end) and error states with retry. The previous page stays visible, dimmed, while the next one loads.
-- Row selection (per page; cleared when the page or filters change). Bulk download is wired in Phase 5.
+- Row selection (per page; cleared when the page or filters change); selected rows feed the ZIP button.
 - Rows are fixed height with a memoised row component and stable callbacks, ready to be windowed in Phase 6.
 - **The response layout is unverified.** `src/adapters/searchAdapters.ts` is the only place that knows it; unrecognised layouts fail closed with the masked structure. Ids, file names and file URLs are not mapped yet. In development, a collapsible panel under the table lists response fields the adapter did not use. See API doc §12.
+
+## Preview, download and ZIP
+
+**There is no download or preview endpoint in the API.** Everything below reads a **file URL taken from the search row**, and that field's name is unknown (the search response has not been observed). Nothing is guessed: until a field is named, rows have no file and the buttons are disabled with an explanation.
+
+- **Turn it on:** set `VITE_SEARCH_FILE_URL_KEY` in `.env` to the response field holding the file URL (optionally `VITE_SEARCH_FILE_NAME_KEY`, `VITE_SEARCH_ID_KEY`, and `VITE_FILE_BASE_URL` if the URLs are relative). No code change. Only `http(s)` URLs are accepted.
+- **Preview:** modal with Previous/Next across the page. PDFs use the browser's own PDF viewer, images an `<img>`; anything else shows an "unsupported type" message with a download option. The type is decided from the file's **bytes**, never from its name or the server's Content-Type; SVG and HTML are never rendered.
+- **Download:** fetched with a plain `GET` (no cookies, no `token` header: whether the file host wants it is unverified) and saved through a blob link, which works cross-origin. A blocked or failed read gives a specific message (not found / refused / unreachable or CORS) plus an "Open file" fallback.
+- **ZIP:** "Download all as ZIP" gathers **every** matching result (all pages, capped at 5,000); with rows selected it zips just those. A confirmation appears above 200 files. The archive is built by **fflate inside a native Web Worker** (`src/workers/zip.worker.ts`): files are fetched in the worker, so nothing heavy runs on the page. Progress, cancel, per-file failure reporting and duplicate-name handling are built in. Archives are assembled in memory, so one ZIP is limited to 1 GB.
+- **Demo files (labelled fallback):** while rows have no file location, a **Use demo files** button replaces them with PDFs/PNGs/CSVs generated in the browser (`src/demo/`). They are plainly marked as stand-ins in the table banner, the preview, the ZIP summary and every toast; they are not your documents. Hide the option with `VITE_DEMO_FILES=false`; delete `src/demo/` to remove it.
 
 ## Project structure
 

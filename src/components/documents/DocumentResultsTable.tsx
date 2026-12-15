@@ -1,8 +1,9 @@
-import { FileText } from 'lucide-react'
+import { Download, Eye, FileText, Loader2 } from 'lucide-react'
 import { memo } from 'react'
 import type { DocumentRecord } from '@/adapters/searchAdapters'
 import { RowCheckbox } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { formatDocumentDate } from '@/utils/date'
@@ -15,6 +16,7 @@ import { formatDocumentDate } from '@/utils/date'
 export const ROW_HEIGHT_PX = 64
 
 const VISIBLE_TAGS = 3
+const NO_FILE_HINT = 'No file location is available for this document'
 
 interface DocumentResultsTableProps {
   rows: readonly DocumentRecord[]
@@ -24,6 +26,13 @@ interface DocumentResultsTableProps {
   /** MUST be referentially stable (useCallback) or every memoised row re-renders. */
   onToggleRow: (key: string, checked: boolean) => void
   onToggleAll: (checked: boolean) => void
+  /** Keys of rows that have a file to preview or download. */
+  accessibleKeys: ReadonlySet<string>
+  /** Keys of rows whose file is being downloaded right now. */
+  busyKeys: ReadonlySet<string>
+  /** MUST be stable (useCallback), like `onToggleRow`. */
+  onPreview: (key: string) => void
+  onDownload: (key: string) => void
   /** True while the next page loads and these rows are still the previous ones. */
   stale?: boolean
 }
@@ -34,6 +43,10 @@ export function DocumentResultsTable({
   selectedKeys,
   onToggleRow,
   onToggleAll,
+  accessibleKeys,
+  busyKeys,
+  onPreview,
+  onDownload,
   stale = false,
 }: DocumentResultsTableProps) {
   const selectedCount = rows.filter((row) => selectedKeys.has(row.key)).length
@@ -60,6 +73,9 @@ export function DocumentResultsTable({
             <TableHead className="hidden md:table-cell">Date</TableHead>
             <TableHead className="hidden lg:table-cell">Tags</TableHead>
             {showUploader ? <TableHead className="hidden xl:table-cell">Uploaded by</TableHead> : null}
+            <TableHead className="w-24 pr-4 text-right">
+              <span className="sr-only">Actions</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -70,7 +86,11 @@ export function DocumentResultsTable({
               rowNumber={firstRowNumber + index}
               selected={selectedKeys.has(row.key)}
               showUploader={showUploader}
+              canOpen={accessibleKeys.has(row.key)}
+              busy={busyKeys.has(row.key)}
               onToggle={onToggleRow}
+              onPreview={onPreview}
+              onDownload={onDownload}
             />
           ))}
         </TableBody>
@@ -84,7 +104,11 @@ interface DocumentRowProps {
   rowNumber: number
   selected: boolean
   showUploader: boolean
+  canOpen: boolean
+  busy: boolean
   onToggle: (key: string, checked: boolean) => void
+  onPreview: (key: string) => void
+  onDownload: (key: string) => void
 }
 
 const DocumentRow = memo(function DocumentRow({
@@ -92,7 +116,11 @@ const DocumentRow = memo(function DocumentRow({
   rowNumber,
   selected,
   showUploader,
+  canOpen,
+  busy,
   onToggle,
+  onPreview,
+  onDownload,
 }: DocumentRowProps) {
   const title = row.fileName ?? row.remarks ?? 'Untitled document'
   const subtitle = row.fileName ? row.remarks : undefined
@@ -143,6 +171,30 @@ const DocumentRow = memo(function DocumentRow({
       {showUploader ? (
         <TableCell className="hidden xl:table-cell">{row.uploadedBy ?? <Empty />}</TableCell>
       ) : null}
+      <TableCell className="pr-4">
+        <div className="flex justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Preview ${title}`}
+            title={canOpen ? 'Preview' : NO_FILE_HINT}
+            disabled={!canOpen}
+            onClick={() => onPreview(row.key)}
+          >
+            <Eye aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Download ${title}`}
+            title={canOpen ? 'Download' : NO_FILE_HINT}
+            disabled={!canOpen || busy}
+            onClick={() => onDownload(row.key)}
+          >
+            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+          </Button>
+        </div>
+      </TableCell>
     </TableRow>
   )
 })

@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { PageHeader, PreviewNotice } from '@/components/common'
+import { PageHeader } from '@/components/common'
 import { SearchFilters } from '@/components/search/SearchFilters'
 import { SearchResults } from '@/components/search/SearchResults'
 import { useDocumentSearch } from '@/hooks/useDocumentSearch'
@@ -30,11 +30,8 @@ export default function SearchPage() {
     <>
       <PageHeader
         title="Search Documents"
-        description="Find documents by category, tags and date, then preview or download them."
+        description="Find documents by category, tags and date, then preview or download them as individual files or a ZIP."
       />
-      <PreviewNotice phase="Phase 5">
-        Previewing and downloading documents from the results
-      </PreviewNotice>
 
       <SearchFilters
         applied={state.filters}

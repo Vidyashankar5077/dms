@@ -19,6 +19,16 @@ const csvList = z
     return items.length > 0 ? items : undefined
   })
 
+/** Empty or whitespace-only values (e.g. `VITE_X=`) count as "not set". */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), schema.optional())
+
+/** Name of a top-level field in a search-result row. */
+const rowFieldName = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_.-]{1,60}$/, 'must be a plain field name such as file_path')
+
 const envSchema = z.object({
   VITE_API_BASE_URL: z.url({
     error: 'VITE_API_BASE_URL must be a valid absolute URL (see .env.example).',
@@ -32,6 +42,18 @@ const envSchema = z.object({
   /** Optional override of the sample Minor Head lists (there is no API for them). */
   VITE_MINOR_HEADS_PERSONAL: csvList,
   VITE_MINOR_HEADS_PROFESSIONAL: csvList,
+  /**
+   * Which field of a search row holds the document id / file name / file URL.
+   * The search response has not been observed, so none is assumed: set these
+   * once the real field names are known (see API doc §12).
+   */
+  VITE_SEARCH_ID_KEY: optional(rowFieldName),
+  VITE_SEARCH_FILE_NAME_KEY: optional(rowFieldName),
+  VITE_SEARCH_FILE_URL_KEY: optional(rowFieldName),
+  /** Origin that relative file URLs are resolved against, if the API returns relative ones. */
+  VITE_FILE_BASE_URL: optional(z.url({ error: 'VITE_FILE_BASE_URL must be a valid absolute URL.' })),
+  /** Show the clearly labelled demo-files option when rows have no usable file URL (default on). */
+  VITE_DEMO_FILES: z.enum(['true', 'false']).default('true'),
 })
 
 const parsed = envSchema.safeParse(import.meta.env)
@@ -52,4 +74,11 @@ export const env = {
     Personal: parsed.data.VITE_MINOR_HEADS_PERSONAL,
     Professional: parsed.data.VITE_MINOR_HEADS_PROFESSIONAL,
   },
+  searchFieldKeys: {
+    id: parsed.data.VITE_SEARCH_ID_KEY,
+    fileName: parsed.data.VITE_SEARCH_FILE_NAME_KEY,
+    fileUrl: parsed.data.VITE_SEARCH_FILE_URL_KEY,
+  },
+  fileBaseUrl: parsed.data.VITE_FILE_BASE_URL,
+  demoFilesEnabled: parsed.data.VITE_DEMO_FILES === 'true',
 } as const

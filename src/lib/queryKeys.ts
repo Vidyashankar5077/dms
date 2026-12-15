@@ -8,6 +8,10 @@ export const queryKeys = {
     /** One page of results; the request body is the whole identity. */
     search: (request: SearchRequest) => ['documents', 'search', request] as const,
   },
+  /** Loaded document bytes (preview and single download). */
+  files: {
+    one: (sourceKey: string) => ['files', sourceKey] as const,
+  },
   tags: {
     all: ['tags'] as const,
     search: (term: string) => ['tags', 'search', term] as const,
