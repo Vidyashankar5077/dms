@@ -12,7 +12,10 @@ import {
 } from '@/components/ui/alert-dialog'
 
 interface ConfirmDialogProps {
-  trigger: ReactNode
+  /** Element that opens the dialog. Omit when controlling `open` yourself. */
+  trigger?: ReactNode
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   title: string
   description: string
   confirmLabel?: string
@@ -23,6 +26,8 @@ interface ConfirmDialogProps {
 /** Reusable confirmation dialog for destructive or irreversible actions. */
 export function ConfirmDialog({
   trigger,
+  open,
+  onOpenChange,
   title,
   description,
   confirmLabel = 'Confirm',
@@ -30,8 +35,8 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {trigger ? <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger> : null}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

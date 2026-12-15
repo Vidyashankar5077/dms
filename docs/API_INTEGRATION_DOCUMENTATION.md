@@ -362,3 +362,33 @@ With these, Section 2 of this document is updated from ❓ to ✅ and the adapte
 - No API keys in the bundle. Any LLM bonus goes through a Vercel Function.
 - `.env` is git-ignored. `.env.example` documents `VITE_API_BASE_URL`.
 - Uploaded files are validated by MIME type **and** extension on the client. The server's validation is ❓ and the client check is a convenience, not a security control.
+
+---
+
+## 10. Phase 2 findings (2026-12-15)
+
+**Newly confirmed (live probes and browser run)**
+
+| Finding | Evidence |
+|---|---|
+| An invalid or fake token returns the same `401 {"message":"Un-Authorized Request.","status":false}` as a missing token (A-4 holds for `documentTags`). | curl + browser (`documentTags` with a fake token) |
+| `generateOTP` for an unregistered number returns HTTP 200 `{"status":false,"data":"This Mobile Number is not yet Registered."}`. | curl + browser login attempt |
+| `validateOTP` with a wrong OTP returns HTTP 200 `{"status":false,"message":"Error : Invalid OTP"}`. | curl |
+| The Postman collection contains **no saved example responses** (`"response": []` for all five requests), so no success shape is documented anywhere in the supplied files. | collection inspection |
+
+**Still unverified (blocks completing sign-in)**
+
+- A-1: where the token lives in the `validateOTP` success body.
+- A-2: that a `generateOTP` success body is not `status:false` (the client treats any non-failure 200 object as "OTP requested").
+
+**How the client handles the gap**
+
+- `src/adapters/authAdapters.ts` exports `VALIDATE_OTP_TOKEN_PATH = null`. While it is `null`, `adaptValidateOtpResponse`
+  **fails closed**: it throws an `ApiError('unexpected-response')` whose `details` is the response *structure* (keys and
+  types only, never values, so no token or OTP leaks). The login screen shows this under "Technical details".
+- To finish: do one real login, copy that structure, and set the constant, e.g. `['data', 'token']`. No other file changes.
+- Extraction logic is unit-tested with an injected path; the production constant is never guessed.
+
+**Auth plumbing now implemented**: `token` header injection, `status:false` / 401 / network / timeout / 5xx normalisation
+into `ApiError`, 401 session expiry (only when the request carried a token), `localStorage` session (`dms.session`)
+validated with Zod, cross-tab sign-out sync, route guards with an open-redirect-safe return path.

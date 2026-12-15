@@ -4,9 +4,13 @@ React + TypeScript frontend for the Allsoft Document Management System assignmen
 Users sign in with a mobile OTP, upload and tag documents, search and filter them,
 preview PDFs and images, and download files individually or as a ZIP.
 
-> **Status: Phase 1 (project foundation).** Layout, routing, design system and page UIs
-> are in place. OTP login, upload, search, preview/download and the advanced features are
-> **not yet connected** and are marked "Interface preview" in the UI.
+> **Status: Phase 2 (authentication).** Layout, routing, design system, OTP login flow,
+> protected routes, sign-out and the static admin demo are in place. Upload, search,
+> preview/download and the advanced features are **not yet connected** and are marked
+> "Interface preview" in the UI.
+> **Known blocker:** the shape of the `validateOTP` success response has not been verified, so
+> sign-in intentionally fails closed until `VALIDATE_OTP_TOKEN_PATH` in
+> `src/adapters/authAdapters.ts` is set from a real response (see the API documentation, A-1).
 > The full plan is in [`docs/PROJECT_IMPLEMENTATION_PLAN.md`](docs/PROJECT_IMPLEMENTATION_PLAN.md);
 > API facts, unknowns and assumptions are in [`docs/API_INTEGRATION_DOCUMENTATION.md`](docs/API_INTEGRATION_DOCUMENTATION.md).
 
@@ -43,6 +47,21 @@ Never put secrets in `VITE_*` variables: they are bundled into the client.
 | `npm run build` | Type-check (`tsc -b`) and create a production build in `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Lint with oxlint |
+| `npm test` | Run unit tests once (Vitest) |
+| `npm run test:watch` | Run unit tests in watch mode |
+
+## Authentication
+
+- Login is a two-step mobile OTP flow (`/generateOTP`, then `/validateOTP`).
+- The token is sent on every request in the **`token`** header (not `Authorization`), added by an Axios
+  request interceptor in `src/services/apiClient.ts`.
+- The session (token and mobile number) is stored in `localStorage` under `dms.session`.
+  This survives reloads but is readable by any script on the origin, so XSS would expose it.
+- The backend reports business errors as HTTP 200 with `{ "status": false, ... }`; the response
+  interceptor converts these (and 401s, network errors, timeouts and 5xx) into a typed `ApiError`.
+- A 401 on an authenticated request ends the session and returns the user to the login screen.
+- Routes under `/` require a session; `/login` is for signed-out users only.
+- `/admin/users` is a **frontend demonstration only**: the API has no user endpoints.
 
 ## Project structure
 
@@ -51,8 +70,10 @@ src/
   components/  ui (shadcn) · common · layout · upload · search · documents
   pages/       route-level screens
   routes/      router configuration
-  services/    Axios client (and, later, one module per endpoint)
-  schemas/     Zod schemas for forms (and, later, API payloads)
+  services/    Axios client, error normalisation, auth service, session persistence
+  adapters/    raw API response -> domain model (the only place that knows response shapes)
+  context/     auth provider
+  schemas/     Zod schemas for forms, session and API requests
   constants/   routes, navigation, static category data, accepted file types
   config/      validated environment configuration
   lib/ utils/ hooks/ context/ types/ workers/

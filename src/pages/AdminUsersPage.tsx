@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Eye, EyeOff, UserPlus, Users } from 'lucide-react'
+import { Eye, EyeOff, FlaskConical, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { EmptyState, FormField, PageHeader, PreviewNotice } from '@/components/common'
+import { EmptyState, FormField, PageHeader } from '@/components/common'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -22,8 +23,8 @@ export default function AdminUsersPage() {
   })
 
   function onValid() {
-    toast.info('Form is valid', {
-      description: 'The backend has no user-creation endpoint, so nothing was saved.',
+    toast.info('Demo only: user not created', {
+      description: 'The form is valid, but the backend has no user-creation endpoint, so nothing was saved.',
     })
     reset()
   }
@@ -34,10 +35,14 @@ export default function AdminUsersPage() {
         title="User Management"
         description="Create application users (static administration form)."
       />
-      <PreviewNotice phase="Phase 2">
-        This is a static form. The supplied API has no user-creation endpoint, so submitted users are
-        not saved.
-      </PreviewNotice>
+      <Alert className="mb-6 border-warning/50 bg-warning/10">
+        <FlaskConical aria-hidden="true" />
+        <AlertTitle>Frontend demonstration only</AlertTitle>
+        <AlertDescription>
+          The supplied API has no user-creation or user-listing endpoint. This form validates input and
+          shows the intended interface, but nothing is sent to a server, saved, or used to sign in.
+        </AlertDescription>
+      </Alert>
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-2">
