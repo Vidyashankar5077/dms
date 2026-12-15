@@ -9,7 +9,7 @@ runtime schema validation, and an offline cache.
 | | |
 |---|---|
 | GitHub repository | https://github.com/Vidyashankar5077/dms |
-| Live deployment (Vercel) | `<add the production URL here>` |
+| Live deployment (Vercel) | https://dms-nine-iota.vercel.app |
 
 > **Read this first: two things the backend does not let me finish**
 >

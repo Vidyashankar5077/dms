@@ -95,8 +95,8 @@ Caveats: the API has no upload-date filter, so "uploaded last week" matches the 
 
 | Item | Status | Notes |
 |---|---|---|
-| Deploy to Vercel | **user action** | `vercel.json` and instructions are ready; not deployed from here (needs your Vercel account). Set `VITE_API_BASE_URL` (and later `VITE_VALIDATE_OTP_TOKEN_PATH`) in Vercel |
-| `vercel.json` rewrite for client-side routes | ✅ | Equivalent to the brief's reference, but it leaves `/assets/` alone so a missing chunk 404s instead of returning HTML. Verified with a local server that applies the same rewrite and header rules (deep links return the app, assets return files, missing assets 404); **not** verified on Vercel itself |
+| Deploy to Vercel | ✅ | https://dms-nine-iota.vercel.app. Deep links (`/login`, `/search`) return the app, a missing asset returns 404, and the CSP and security headers are served. `VITE_VALIDATE_OTP_TOKEN_PATH` still has to be set in Vercel once a real sign-in succeeds |
+| `vercel.json` rewrite for client-side routes | ✅ | Equivalent to the brief's reference, but it leaves `/assets/` alone so a missing chunk 404s instead of returning HTML. Verified with a local server that applies the same rewrite and header rules (deep links return the app, assets return files, missing assets 404), and on the Vercel deployment with the same checks |
 | Mock data or scripts | ✅ | `scripts/mock-api.mjs` (+ `npm run dev:mock`), `src/demo/` demo files |
 | Incremental commits with meaningful messages | user action | The repository has one commit per phase so far; commit and push the Phase 7 changes yourself |
 | Submit GitHub URL and Vercel URL | user action | |
