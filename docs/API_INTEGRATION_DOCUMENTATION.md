@@ -291,6 +291,10 @@ These must **not** be treated as confirmed. Each gets a `// ASSUMPTION(A-n)` mar
 | A-18 | Tokens do not expire during a session. | Auth context (401 handling covers it regardless). | Phase 2 |
 | A-19 | Uploaded documents appear in search immediately after upload. | Upload invalidation strategy | Phase 3 |
 | A-20 | Server enforces its own file size limit. The client uses a conservative cap (⚠️ value TBD). | `schemas/upload.ts` | Phase 3 |
+| A-21 | Search rows are objects. | `adaptSearchResponse` | Phase 4 |
+| A-22 | Row field names echo the upload request keys (`major_head`, `minor_head`, `document_date`, `document_remarks`, `tags[{tag_name}]`, `user_id`/`uploaded_by`). Id, file name and file URL key names are unknown and left unmapped. | `ROW_FIELD_KEYS` | Phase 4 |
+| A-23 | The envelope is `{ data: [...] }` (or a bare array); the total is DataTables-style `recordsFiltered` then `recordsTotal`, and may be absent. | `adaptSearchResponse` | Phase 4 |
+| A-24 | An all-empty request lists every document the token can see (it is the Postman default). | `useDocumentSearch` | Phase 4 |
 
 ---
 
@@ -427,3 +431,31 @@ validated with Zod, cross-tab sign-out sync, route guards with an open-redirect-
 2. Confirm the document appears in `searchDocumentEntry` (Phase 4) and that the new tag is now returned by `documentTags`.
 3. Paste the `documentTags` response structure (dev console prints it if it is not recognised).
 4. Check that a non-JSON-strict or alternate `user_id` is not required.
+
+---
+
+## 12. Phase 4 (search) status
+
+**Request (✅ keys from Postman): built by `buildSearchRequest`, validated with Zod before sending.**
+
+| UI | Request field |
+|---|---|
+| Category / Name or Department | `major_head` / `minor_head` (`""` = any) |
+| From / To date | `from_date` / `to_date`, `DD-MM-YYYY` or `""` (A-5) |
+| Tags | `tags: [{ tag_name }]` (AND/OR semantics unknown, A-12; the UI does not claim either) |
+| Search box | `search: { value }` (trimmed) |
+| Page / page size | `start` = (page − 1) × size, `length` = size (A-10). Sizes 10/25/50/100. |
+| – | `uploaded_by: ""`, `filterId: ""` always empty |
+
+**Response (❓ never observed): isolated in `src/adapters/searchAdapters.ts`.**
+
+- Accepted envelope: `{ data: [...] }` or a bare array. Total from `recordsFiltered`, else `recordsTotal`, else unknown (the UI then offers previous/next only and treats a short page as the last).
+- Mapped fields: major/minor head, document date (shown reformatted only if it is `DD-MM-YYYY` or ISO, otherwise verbatim), remarks, tags (strings or `{tag_name}`), uploader (`uploaded_by`, `user_id`).
+- **Not mapped (key names unknown): id, file name, file URL.** Without them the table uses remarks as the title, and Phase 5 cannot preview or download. Row keys are positional (`row-<offset>`) and never shown as ids.
+- Fail-closed: a non-collection body, a non-object row, malformed tags, or a non-empty page where no known field is found all raise `unexpected-response` with the masked structure.
+- Any `status:false` body surfaces the server message through the shared interceptor. If the API answers "no records" that way instead of with an empty list, it would show as an error; confirm with a real empty search.
+
+**To finish this phase with a real login**
+1. Open `/search` in dev, expand **Developer: response structure** under the table (or the error's **Technical details**) and paste it (keys and types only).
+2. Tell me which key holds the document id, file name and file URL, and whether the total is reported.
+3. Check how a search with no matches responds, and the maximum accepted `length`.

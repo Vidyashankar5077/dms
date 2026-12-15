@@ -17,6 +17,8 @@ export interface TagInputProps {
   placeholder?: string
   maxTags?: number
   maxTagLength?: number
+  /** Wording of the option that adds the typed text as a new tag ("Create new tag" on upload, "Add tag" when filtering). */
+  createLabel?: string
   disabled?: boolean
   /** Existing tags matching the current text (e.g. from the API). */
   suggestions?: readonly string[]
@@ -48,6 +50,7 @@ export function TagInput({
   placeholder = 'Type a tag and press Enter',
   maxTags = 20,
   maxTagLength = 50,
+  createLabel = 'Create new tag',
   disabled,
   suggestions = [],
   isLoadingSuggestions = false,
@@ -252,7 +255,7 @@ export function TagInput({
                   <>
                     <Plus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="truncate">
-                      Create new tag <span className="font-medium">“{option.label}”</span>
+                      {createLabel} <span className="font-medium">“{option.label}”</span>
                     </span>
                   </>
                 ) : (

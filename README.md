@@ -4,10 +4,9 @@ React + TypeScript frontend for the Allsoft Document Management System assignmen
 Users sign in with a mobile OTP, upload and tag documents, search and filter them,
 preview PDFs and images, and download files individually or as a ZIP.
 
-> **Status: Phase 3 (document upload).** Layout, routing, design system, OTP login flow,
-> protected routes, the document upload form and the static admin demo are in place. Search,
-> preview/download and the advanced features are **not yet connected** and are marked
-> "Interface preview" in the UI.
+> **Status: Phase 4 (document search).** Layout, routing, design system, OTP login flow,
+> protected routes, the document upload form, document search and the static admin demo are in
+> place. Preview/download and the advanced features are **not yet connected**.
 > **Known blocker:** the shape of the `validateOTP` success response has not been verified, so
 > sign-in intentionally fails closed until `VALIDATE_OTP_TOKEN_PATH` in
 > `src/adapters/authAdapters.ts` is set from a real response (see the API documentation, A-1).
@@ -80,6 +79,16 @@ The API has no endpoint for category master data, so Minor Head lists are static
 - File: drag and drop or browse. PDF and images only; type, size **and file content** (magic bytes) are checked, so a renamed file is rejected.
 - Upload sends `multipart/form-data` (`file` + a JSON-string `data` field) to `POST /saveDocumentEntry` with the `token` header, shows progress, supports cancel, blocks duplicate submissions, and resets the form on success. Entries are kept on failure.
 - Success invalidates the `documents` and `tags` query caches.
+
+## Document search
+
+- Filters: free-text search, category, name/department, tags (debounced autocomplete), from/to date. All optional; empty means no filter.
+- `POST /searchDocumentEntry` is called on load (all documents) and on every Search, page or page-size change. `start` is a row offset: page 3 at 25 rows is `start: 50, length: 25`.
+- **State lives in the URL** (`/search?q=…&major=…&minor=…&tag=…&from=…&to=…&page=…&size=…`), so refresh, back/forward and shared links restore the same results. Invalid or hand-edited values fall back to defaults.
+- Loading skeletons, empty (no matches / no documents / page past the end) and error states with retry. The previous page stays visible, dimmed, while the next one loads.
+- Row selection (per page; cleared when the page or filters change). Bulk download is wired in Phase 5.
+- Rows are fixed height with a memoised row component and stable callbacks, ready to be windowed in Phase 6.
+- **The response layout is unverified.** `src/adapters/searchAdapters.ts` is the only place that knows it; unrecognised layouts fail closed with the masked structure. Ids, file names and file URLs are not mapped yet. In development, a collapsible panel under the table lists response fields the adapter did not use. See API doc §12.
 
 ## Project structure
 
