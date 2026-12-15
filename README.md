@@ -59,7 +59,7 @@ runtime schema validation, and an offline cache.
 
 ## Installation
 
-Requirements: **Node.js 22.12 or newer** (Vitest and Vite require it) and npm.
+Requirements: **Node.js 22.13 or newer** (Vitest and Vite require it) and npm.
 
 ```bash
 git clone https://github.com/Vidyashankar5077/dms.git
