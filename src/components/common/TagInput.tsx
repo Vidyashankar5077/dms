@@ -1,4 +1,4 @@
-import { Plus, Tag, X } from 'lucide-react'
+import { ChevronDown, Plus, Tag, X } from 'lucide-react'
 import {
   useId,
   useRef,
@@ -27,6 +27,10 @@ export interface TagInputProps {
   suggestionsUnavailable?: boolean
   /** Called with the raw text as the user types (debounce in the caller). */
   onQueryChange?: (query: string) => void
+  /** Extra classes for the bordered field (e.g. a taller control). */
+  className?: string
+  /** Show a chevron at the right edge that reflects the open suggestion list. */
+  chevron?: boolean
   'aria-invalid'?: boolean
   'aria-describedby'?: string
 }
@@ -56,6 +60,8 @@ export function TagInput({
   isLoadingSuggestions = false,
   suggestionsUnavailable = false,
   onQueryChange,
+  className,
+  chevron = false,
   ...aria
 }: TagInputProps) {
   const [draft, setDraft] = useState('')
@@ -192,11 +198,12 @@ export function TagInput({
           'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-background px-2 py-1.5 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
           aria['aria-invalid'] && 'border-destructive focus-within:ring-destructive/20',
           disabled && 'pointer-events-none opacity-50',
+          className,
         )}
         onClick={() => document.getElementById(inputId)?.focus()}
       >
         {value.map((tag) => (
-          <Badge key={tag} variant="secondary" className="gap-1 pr-1">
+          <Badge key={tag} variant="secondary" className="h-6 gap-1 bg-primary/10 pr-1 pl-2.5 text-[13px] text-primary">
             {tag}
             <button
               type="button"
@@ -205,7 +212,7 @@ export function TagInput({
                 e.stopPropagation()
                 onChange(value.filter((t) => t !== tag))
               }}
-              className="rounded-sm p-0.5 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="rounded-full p-0.5 hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label={`Remove tag ${tag}`}
             >
               <X className="size-3" aria-hidden="true" />
@@ -228,9 +235,15 @@ export function TagInput({
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
-          placeholder={value.length === 0 ? placeholder : ''}
+          placeholder={placeholder}
           className="min-w-32 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
         />
+        {chevron ? (
+          <ChevronDown
+            aria-hidden="true"
+            className={cn('ml-auto size-4 shrink-0 text-muted-foreground transition-transform', showPopup && 'rotate-180')}
+          />
+        ) : null}
       </div>
 
       {showPopup ? (

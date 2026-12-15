@@ -54,7 +54,7 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>, container: HTM
   await user.click(screen.getByRole('combobox', { name: /Department/ }))
   await user.click(await screen.findByRole('option', { name: 'Accounts' }))
 
-  await user.click(screen.getByRole('button', { name: /Document date/ }))
+  await user.click(screen.getByRole('button', { name: /Document Date/ }))
   const popup = await screen.findByRole('dialog')
   const day = within(popup)
     .getAllByRole('button')
@@ -89,14 +89,14 @@ describe('UploadForm: optimistic submit', () => {
     const { container } = renderForm()
     await fillForm(user, container)
 
-    await user.click(screen.getByRole('button', { name: 'Upload document' }))
+    await user.click(screen.getByRole('button', { name: 'Upload Document' }))
 
     // Immediately: a pending entry in the activity list, and a form ready for the next document.
     expect(await screen.findByRole('region', { name: 'Recent uploads' })).toBeTruthy()
     expect(await screen.findByText('invoice.pdf')).toBeTruthy()
     expect(screen.getByRole('progressbar', { name: 'Upload progress for invoice.pdf' })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: /Category/ }).textContent).toContain('Select category')
-    expect((screen.getByRole('button', { name: 'Upload document' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: 'Upload Document' }) as HTMLButtonElement).disabled).toBe(false)
     expect(net.calls()).toBeLessThanOrEqual(1)
 
     await waitFor(() => expect(net.calls()).toBe(1))
@@ -117,7 +117,7 @@ describe('UploadForm: optimistic submit', () => {
     const { container } = renderForm()
     await fillForm(user, container)
 
-    await user.click(screen.getByRole('button', { name: 'Upload document' }))
+    await user.click(screen.getByRole('button', { name: 'Upload Document' }))
     await waitFor(() => {
       const rows = (client.getQueryData(key) as { rows: { pending?: boolean }[] }).rows
       expect(rows[0]?.pending).toBe(true)
@@ -137,7 +137,7 @@ describe('UploadForm: optimistic submit', () => {
     const net = controllable()
     const { container } = renderForm()
     await fillForm(user, container)
-    await user.click(screen.getByRole('button', { name: 'Upload document' }))
+    await user.click(screen.getByRole('button', { name: 'Upload Document' }))
     await waitFor(() => expect(net.calls()).toBe(1))
     net.failNetwork()
 
@@ -157,7 +157,7 @@ describe('UploadForm: optimistic submit', () => {
     const net = controllable()
     const { container } = renderForm()
     await fillForm(user, container)
-    await user.click(screen.getByRole('button', { name: 'Upload document' }))
+    await user.click(screen.getByRole('button', { name: 'Upload Document' }))
     await waitFor(() => expect(net.calls()).toBe(1))
     net.failNetwork()
     await screen.findByText(/Unable to reach the server/)
@@ -175,7 +175,7 @@ describe('UploadForm: optimistic submit', () => {
     const { container } = renderForm()
     await fillForm(user, container)
 
-    await user.dblClick(screen.getByRole('button', { name: 'Upload document' }))
+    await user.dblClick(screen.getByRole('button', { name: 'Upload Document' }))
     await waitFor(() => expect(net.calls()).toBeGreaterThanOrEqual(1))
     await new Promise((r) => setTimeout(r, 200))
     expect(net.calls()).toBe(1)
@@ -185,9 +185,73 @@ describe('UploadForm: optimistic submit', () => {
     const user = userEvent.setup()
     const net = controllable()
     renderForm()
-    await user.click(screen.getByRole('button', { name: 'Upload document' }))
+    await user.click(screen.getByRole('button', { name: 'Upload Document' }))
     expect(await screen.findByText('Select a category')).toBeTruthy()
     expect(net.calls()).toBe(0)
     expect(screen.queryByText('Recent uploads')).toBeNull()
+  })
+})
+
+describe('UploadForm: design details', () => {
+  it('counts remarks characters live and flags going over the limit', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    expect(screen.getByText(/0 \/ 500/)).toBeTruthy()
+
+    await user.type(screen.getByRole('textbox', { name: 'Remarks' }), 'hello')
+    expect(screen.getByText(/5 \/ 500/)).toBeTruthy()
+
+    const counter = screen.getByText(/5 \/ 500/)
+    expect(counter.className).not.toContain('text-destructive')
+    await user.click(screen.getByRole('textbox', { name: 'Remarks' }))
+    await user.paste('x'.repeat(500))
+    expect(screen.getByText(/505 \/ 500/).className).toContain('text-destructive')
+  })
+
+  it('re-labels the dependent dropdown for the chosen category and lists that category\'s options only', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    expect(screen.getByRole('combobox', { name: /Name \/ Department/ })).toHaveProperty('disabled', true)
+
+    await user.click(screen.getByRole('combobox', { name: /Category/ }))
+    await user.click(await screen.findByRole('option', { name: 'Personal' }))
+    await user.click(screen.getByRole('combobox', { name: /^Name/ }))
+    expect(await screen.findByRole('option', { name: 'John' })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: 'Accounts' })).toBeNull()
+  })
+
+  it('shows the chosen file with its size and "Ready to upload" as soon as it passes validation', async () => {
+    const user = userEvent.setup()
+    const { container } = renderForm()
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    await user.upload(input, new File(['%PDF-1.7 test'], 'invoice.pdf', { type: 'application/pdf' }))
+
+    const zone = screen.getByRole('group', { name: 'Document file' })
+    expect(within(zone).getByText('invoice.pdf')).toBeTruthy()
+    expect(within(zone).getByText(/^13 B/)).toBeTruthy()
+    expect(await within(zone).findByText('Ready to upload')).toBeTruthy()
+  })
+
+  it('rejects a file whose content is not a PDF or image right away, without submitting', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const net = controllable()
+    const { container } = renderForm()
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    await user.upload(input, new File(['just some text'], 'fake.pdf', { type: 'application/pdf' }))
+
+    expect(await screen.findByText('The file content is not a valid PDF or image')).toBeTruthy()
+    const zone = screen.getByRole('group', { name: 'Document file' })
+    expect(within(zone).getByText(/can’t be uploaded/)).toBeTruthy()
+    expect(net.calls()).toBe(0)
+
+    // Removing the file also removes its stale error.
+    await user.click(within(zone).getByRole('button', { name: 'Remove selected file' }))
+    await waitFor(() => expect(screen.queryByText('The file content is not a valid PDF or image')).toBeNull())
+  })
+
+  it('lists the accepted formats and the size limit next to the drop zone', () => {
+    renderForm()
+    expect(screen.getByText(/Supported formats: PDF, JPG, JPEG, PNG/)).toBeTruthy()
+    expect(screen.getByText(/Max file size:/)).toBeTruthy()
   })
 })

@@ -12,6 +12,8 @@ interface FormFieldProps {
   className?: string
   /** Optional extra classes for the label (e.g. larger type on marketing-style screens). */
   labelClassName?: string
+  /** Small element after the label, such as an info tooltip. Kept outside the <label> so it does not rename the control. */
+  labelAddon?: ReactNode
   children: ReactNode
 }
 
@@ -20,17 +22,37 @@ interface FormFieldProps {
  * `aria-invalid` and `aria-describedby={`${id}-message`}` when it renders
  * an error or hint.
  */
-export function FormField({ id, label, error, hint, required, className, labelClassName, children }: FormFieldProps) {
+export function FormField({
+  id,
+  label,
+  error,
+  hint,
+  required,
+  className,
+  labelClassName,
+  labelAddon,
+  children,
+}: FormFieldProps) {
+  const labelElement = (
+    <Label htmlFor={id} className={cn('gap-1', labelClassName)}>
+      {label}
+      {required ? (
+        <span className="text-destructive" aria-hidden="true">
+          *
+        </span>
+      ) : null}
+    </Label>
+  )
   return (
     <div className={cn('space-y-1.5', className)}>
-      <Label htmlFor={id} className={labelClassName}>
-        {label}
-        {required ? (
-          <span className="text-destructive" aria-hidden="true">
-            *
-          </span>
-        ) : null}
-      </Label>
+      {labelAddon ? (
+        <div className="flex items-center gap-1.5">
+          {labelElement}
+          {labelAddon}
+        </div>
+      ) : (
+        labelElement
+      )}
       {children}
       {error ? (
         <p id={`${id}-message`} role="alert" className="text-xs text-destructive">

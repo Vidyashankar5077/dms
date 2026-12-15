@@ -1,15 +1,15 @@
 import { AlertTriangle, CheckCircle2, FileUp, RotateCcw, Undo2, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { IconTitle, Spinner } from '@/components/common'
-import { CARD_HEADER_DIVIDED } from '@/lib/styles'
+import { Spinner } from '@/components/common'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { ROUTES } from '@/constants/routes'
 import { useUploads, type UploadItem } from '@/hooks/useUploadDocument'
 import { useUploadProgress } from '@/lib/uploadTracker'
 import type { UploadFormValues } from '@/schemas/upload'
 import { getErrorMessage } from '@/services/errors'
+import { SectionHeading } from './SectionHeading'
 
 interface RecentUploadsProps {
   onCancel: (uploadId: string) => void
@@ -31,14 +31,12 @@ export function RecentUploads({ onCancel, onRetry, onEdit, onDismiss }: RecentUp
   return (
     <section aria-labelledby="recent-uploads-title" className="mb-5">
       <Card>
-        <CardHeader className={CARD_HEADER_DIVIDED}>
-          <CardTitle id="recent-uploads-title">
-            <IconTitle icon={FileUp}>Recent uploads</IconTitle>
-          </CardTitle>
-          <CardDescription>
-            Uploads appear here immediately and are confirmed by the server. If one fails, nothing is lost.
-          </CardDescription>
-        </CardHeader>
+        <SectionHeading
+          icon={FileUp}
+          titleId="recent-uploads-title"
+          title="Recent uploads"
+          description="Uploads appear here immediately and are confirmed by the server. If one fails, nothing is lost."
+        />
         <CardContent>
           <ul className="space-y-3">
             {uploads.map((item) => (

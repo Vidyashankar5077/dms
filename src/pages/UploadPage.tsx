@@ -1,5 +1,5 @@
 import { CloudUpload } from 'lucide-react'
-import { PageHeader } from '@/components/common'
+import { DocumentIllustration, PageHeader } from '@/components/common'
 import { UploadForm } from '@/components/upload/UploadForm'
 
 export default function UploadPage() {
@@ -8,7 +8,8 @@ export default function UploadPage() {
       <PageHeader
         icon={CloudUpload}
         title="Upload Document"
-        description="Add a PDF or image and describe it so it can be found later."
+        description="Add a PDF or image, categorize it, tag it, and store it securely for easy retrieval."
+        illustration={<DocumentIllustration className="-my-2 h-24 w-auto lg:h-28" />}
       />
       <UploadForm />
     </>

@@ -15,6 +15,10 @@ interface DatePickerFieldProps {
   /** Earliest / latest selectable dates. */
   fromDate?: Date
   toDate?: Date
+  /** Extra classes for the trigger button (e.g. a taller control). */
+  className?: string
+  /** Show a calendar icon at the right edge as well. */
+  trailingIcon?: boolean
   'aria-invalid'?: boolean
   'aria-describedby'?: string
 }
@@ -27,6 +31,8 @@ export function DatePickerField({
   disabled,
   fromDate,
   toDate,
+  className,
+  trailingIcon,
   ...aria
 }: DatePickerFieldProps) {
   const [open, setOpen] = useState(false)
@@ -39,11 +45,12 @@ export function DatePickerField({
           type="button"
           variant="outline"
           disabled={disabled}
-          className={cn('w-full justify-start font-normal', !value && 'text-muted-foreground')}
+          className={cn('w-full justify-start font-normal', !value && 'text-muted-foreground', className)}
           {...aria}
         >
-          <CalendarIcon aria-hidden="true" />
+          <CalendarIcon className="text-muted-foreground" aria-hidden="true" />
           {value ? format(value, 'dd MMM yyyy') : placeholder}
+          {trailingIcon ? <CalendarIcon className="ml-auto text-muted-foreground" aria-hidden="true" /> : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">

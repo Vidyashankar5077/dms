@@ -56,6 +56,44 @@ describe('FileDropzone', () => {
     expect(firstFile(onChange).name).toBe('picked.pdf')
   })
 
+  it('opens the file picker once when the empty zone or "Browse Files" is clicked', async () => {
+    const { container } = render(<FileDropzone value={undefined} onChange={() => {}} />)
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    const click = vi.spyOn(input, 'click')
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Browse Files' }))
+    expect(click).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByText('or click to browse'))
+    expect(click).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows name, size and the upload status of the selected file', () => {
+    const { rerender } = render(<FileDropzone value={pdf('report.pdf')} onChange={() => {}} />)
+    expect(screen.getByText('report.pdf')).toBeTruthy()
+    expect(screen.getByText(/^8 B/)).toBeTruthy()
+    expect(screen.getByText('Ready to upload')).toBeTruthy()
+
+    rerender(<FileDropzone value={pdf('report.pdf')} onChange={() => {}} status="checking" />)
+    expect(screen.getByText('Checking file…')).toBeTruthy()
+
+    rerender(<FileDropzone value={pdf('report.pdf')} onChange={() => {}} status="invalid" />)
+    expect(screen.getByText(/can’t be uploaded/)).toBeTruthy()
+  })
+
+  it('does not open the picker from the zone once a file is selected, and Replace does', async () => {
+    const { container } = render(<FileDropzone value={pdf('report.pdf')} onChange={() => {}} />)
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    const click = vi.spyOn(input, 'click')
+    const user = userEvent.setup()
+
+    await user.click(screen.getByText('report.pdf'))
+    expect(click).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Replace file' }))
+    expect(click).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the selected file and lets it be removed', async () => {
     const onChange = vi.fn()
     render(<FileDropzone value={pdf('report.pdf')} onChange={onChange} />)

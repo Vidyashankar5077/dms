@@ -1,19 +1,23 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { FileText, Paperclip, UploadCloud } from 'lucide-react'
+import { Building2, FileText, FolderOpen, Info, Paperclip, RotateCcw, UploadCloud } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Controller, useForm, useWatch, type DefaultValues } from 'react-hook-form'
-import { DatePickerField, FormField, IconTitle, TagAutocompleteInput } from '@/components/common'
+import { DatePickerField, FormField, InfoTip, TagAutocompleteInput } from '@/components/common'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { ACCEPTED_EXTENSIONS } from '@/constants/fileTypes'
 import { MAJOR_HEADS, MINOR_HEAD_LABEL, MINOR_HEADS } from '@/constants/heads'
 import { UPLOAD_LIMITS } from '@/constants/upload'
-import { CARD_HEADER_DIVIDED, PRIMARY_GRADIENT } from '@/lib/styles'
+import { PRIMARY_GRADIENT } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 import { useUploadDocument, useUploads, type UploadItem } from '@/hooks/useUploadDocument'
 import { uploadFormSchema, type UploadFormValues } from '@/schemas/upload'
-import { FileDropzone } from './FileDropzone'
+import { formatFileSize } from '@/utils/file'
+import { FileDropzone, type FileStatus } from './FileDropzone'
 import { RecentUploads } from './RecentUploads'
+import { SectionHeading } from './SectionHeading'
 import { TagSuggestionsPanel } from './TagSuggestionsPanel'
 
 const EMPTY_VALUES: DefaultValues<UploadFormValues> = {
@@ -25,6 +29,13 @@ const EMPTY_VALUES: DefaultValues<UploadFormValues> = {
   file: undefined,
 }
 
+/** Shared by every field so the controls line up: taller than the app default, as in the design. */
+const CONTROL_HEIGHT = 'h-11'
+const SELECT_TRIGGER = 'w-full px-3 data-[size=default]:h-11'
+
+/** "PDF, JPG, JPEG, …" from the same list the file input accepts, so the hint never drifts from the rules. */
+const SUPPORTED_FORMATS = ACCEPTED_EXTENSIONS.map((ext) => ext.slice(1).toUpperCase()).join(', ')
+
 export function UploadForm() {
   const {
     control,
@@ -33,6 +44,8 @@ export function UploadForm() {
     setValue,
     getValues,
     reset,
+    trigger,
+    clearErrors,
     formState: { errors },
   } = useForm<UploadFormValues>({
     resolver: zodResolver(uploadFormSchema),
@@ -42,7 +55,10 @@ export function UploadForm() {
   const majorHead = useWatch({ control, name: 'majorHead' })
   const file = useWatch({ control, name: 'file' })
   const tags = useWatch({ control, name: 'tags' })
+  const remarks = useWatch({ control, name: 'remarks' })
   const minorOptions = majorHead ? MINOR_HEADS[majorHead] : []
+  const remarksLength = remarks?.length ?? 0
+  const remarksTooLong = remarksLength > UPLOAD_LIMITS.maxRemarksLength
 
   const { upload, cancel, dismiss } = useUploadDocument()
   const uploads = useUploads()
@@ -52,6 +68,31 @@ export function UploadForm() {
   const activityRef = useRef<HTMLDivElement>(null)
   // Bumped on each accepted submit; the effect below then moves focus to the activity list.
   const [focusRequest, setFocusRequest] = useState(0)
+
+  // The file is checked (type, size, then its actual bytes) the moment it is chosen, so the
+  // file card can say "Ready to upload" or explain the problem without waiting for submit.
+  const [checkedFile, setCheckedFile] = useState<File>()
+  const fileStatus: FileStatus | undefined = !file
+    ? undefined
+    : checkedFile !== file
+      ? 'checking'
+      : errors.file
+        ? 'invalid'
+        : 'ready'
+
+  useEffect(() => {
+    if (!file) {
+      clearErrors('file') // a stale "invalid file" message must not outlive the file
+      return
+    }
+    let superseded = false
+    void trigger('file').then(() => {
+      if (!superseded) setCheckedFile(file)
+    })
+    return () => {
+      superseded = true
+    }
+  }, [file, trigger, clearErrors])
 
   useEffect(() => {
     if (focusRequest === 0) return
@@ -114,16 +155,15 @@ export function UploadForm() {
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <fieldset className="min-w-0" key={formKey}>
           <legend className="sr-only">Document upload</legend>
-          <div className="grid gap-5 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardHeader className={CARD_HEADER_DIVIDED}>
-                <CardTitle>
-                  <IconTitle icon={FileText}>Document details</IconTitle>
-                </CardTitle>
-                <CardDescription>Fields marked * are required.</CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-4 sm:grid-cols-2">
-                <FormField id="documentDate" label="Document date" required error={errors.documentDate?.message}>
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+            <Card>
+              <SectionHeading
+                icon={FileText}
+                title="Document Details"
+                description="Provide the document information and classification."
+              />
+              <CardContent className="grid gap-x-5 gap-y-5 sm:grid-cols-2">
+                <FormField id="documentDate" label="Document Date" required error={errors.documentDate?.message}>
                   <Controller
                     control={control}
                     name="documentDate"
@@ -132,6 +172,9 @@ export function UploadForm() {
                         id="documentDate"
                         value={field.value}
                         onChange={field.onChange}
+                        placeholder="Select document date"
+                        className={cn(CONTROL_HEIGHT, 'px-3 shadow-xs')}
+                        trailingIcon
                         aria-invalid={Boolean(errors.documentDate)}
                         aria-describedby="documentDate-message"
                       />
@@ -153,11 +196,14 @@ export function UploadForm() {
                       >
                         <SelectTrigger
                           id="majorHead"
-                          className="w-full"
+                          className={SELECT_TRIGGER}
                           aria-invalid={Boolean(errors.majorHead)}
                           aria-describedby="majorHead-message"
                         >
-                          <SelectValue placeholder="Select category" />
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <FolderOpen className="size-4 text-muted-foreground" aria-hidden="true" />
+                            <SelectValue className="truncate" placeholder="Select category" />
+                          </span>
                         </SelectTrigger>
                         <SelectContent>
                           {MAJOR_HEADS.map((head) => (
@@ -185,15 +231,21 @@ export function UploadForm() {
                       <Select value={field.value} onValueChange={field.onChange} disabled={!majorHead}>
                         <SelectTrigger
                           id="minorHead"
-                          className="w-full"
+                          className={SELECT_TRIGGER}
                           aria-invalid={Boolean(errors.minorHead)}
                           aria-describedby="minorHead-message"
                         >
-                          <SelectValue
-                            placeholder={
-                              majorHead ? `Select ${MINOR_HEAD_LABEL[majorHead].toLowerCase()}` : 'Select…'
-                            }
-                          />
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />
+                            <SelectValue
+                              className="truncate"
+                              placeholder={
+                                majorHead
+                                  ? `Select ${MINOR_HEAD_LABEL[majorHead].toLowerCase()}`
+                                  : 'Select name / department'
+                              }
+                            />
+                          </span>
                         </SelectTrigger>
                         <SelectContent>
                           {minorOptions.map((name) => (
@@ -211,7 +263,11 @@ export function UploadForm() {
                   id="tags"
                   label="Tags"
                   error={errors.tags?.message ?? errors.tags?.root?.message}
-                  hint="Search existing tags or type a new one, then press Enter. New tags are saved with the document."
+                  labelAddon={
+                    <InfoTip label="About tags">
+                      Search existing tags or type a new one, then press Enter. New tags are saved with the document.
+                    </InfoTip>
+                  }
                   className="sm:col-span-2"
                 >
                   <Controller
@@ -224,6 +280,8 @@ export function UploadForm() {
                         onChange={field.onChange}
                         maxTags={UPLOAD_LIMITS.maxTags}
                         maxTagLength={UPLOAD_LIMITS.maxTagLength}
+                        className="min-h-11 px-3"
+                        chevron
                         aria-invalid={Boolean(errors.tags)}
                         aria-describedby="tags-message"
                       />
@@ -235,29 +293,40 @@ export function UploadForm() {
                   id="remarks"
                   label="Remarks"
                   error={errors.remarks?.message}
-                  hint={`Optional. Up to ${UPLOAD_LIMITS.maxRemarksLength} characters.`}
                   className="sm:col-span-2"
                 >
-                  <Textarea
-                    id="remarks"
-                    rows={4}
-                    placeholder="Optional notes about this document"
-                    aria-invalid={Boolean(errors.remarks)}
-                    aria-describedby="remarks-message"
-                    {...register('remarks')}
-                  />
+                  <div className="relative">
+                    <FileText
+                      className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <Textarea
+                      id="remarks"
+                      rows={4}
+                      placeholder="Optional notes about this document…"
+                      aria-invalid={Boolean(errors.remarks) || remarksTooLong}
+                      aria-describedby="remarks-message remarks-count"
+                      className="min-h-28 resize-y py-3 pr-3 pl-10"
+                      {...register('remarks')}
+                    />
+                  </div>
+                  <p
+                    id="remarks-count"
+                    className={cn(
+                      'text-right text-xs tabular-nums',
+                      remarksTooLong ? 'font-medium text-destructive' : 'text-muted-foreground',
+                    )}
+                  >
+                    <span className="sr-only">Characters used: </span>
+                    {remarksLength} / {UPLOAD_LIMITS.maxRemarksLength}
+                  </p>
                 </FormField>
               </CardContent>
             </Card>
 
-            <Card className="h-fit">
-              <CardHeader className={CARD_HEADER_DIVIDED}>
-                <CardTitle>
-                  <IconTitle icon={Paperclip}>File</IconTitle>
-                </CardTitle>
-                <CardDescription>PDF or image files only.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
+            <Card className="lg:sticky lg:top-20">
+              <SectionHeading icon={Paperclip} title="Upload File" description="PDF or image files only." />
+              <CardContent className="gap-4">
                 <Controller
                   control={control}
                   name="file"
@@ -266,6 +335,7 @@ export function UploadForm() {
                       id="file"
                       value={file}
                       onChange={(next) => field.onChange(next)}
+                      status={fileStatus}
                       invalid={Boolean(errors.file)}
                       aria-describedby="file-message"
                     />
@@ -276,6 +346,14 @@ export function UploadForm() {
                     {errors.file.message}
                   </p>
                 ) : null}
+                <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
+                  <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <p>
+                    Supported formats: {SUPPORTED_FORMATS}
+                    <br />
+                    Max file size: {formatFileSize(UPLOAD_LIMITS.maxFileBytes)}
+                  </p>
+                </div>
                 {file ? (
                   <TagSuggestionsPanel
                     key={`${file.name}:${file.size}:${file.lastModified}`}
@@ -291,23 +369,23 @@ export function UploadForm() {
           </div>
         </fieldset>
 
-        <div className="mt-5">
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                reset(EMPTY_VALUES)
-                setFormKey((k) => k + 1)
-              }}
-            >
-              Reset
-            </Button>
-            <Button type="submit" className={PRIMARY_GRADIENT}>
-              <UploadCloud aria-hidden="true" />
-              Upload document
-            </Button>
-          </div>
+        <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(CONTROL_HEIGHT, 'px-6 font-semibold')}
+            onClick={() => {
+              reset(EMPTY_VALUES)
+              setFormKey((k) => k + 1)
+            }}
+          >
+            <RotateCcw aria-hidden="true" />
+            Reset
+          </Button>
+          <Button type="submit" className={cn(PRIMARY_GRADIENT, CONTROL_HEIGHT, 'px-6 font-semibold')}>
+            <UploadCloud aria-hidden="true" />
+            Upload Document
+          </Button>
         </div>
       </form>
     </>
