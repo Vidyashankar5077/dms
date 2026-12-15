@@ -1,118 +1,59 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Eye, EyeOff, FlaskConical, ShieldCheck, UserPlus, Users } from 'lucide-react'
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Info, Users } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
-import { EmptyState, FormField, IconTitle, PageHeader } from '@/components/common'
+import { PageHeader, UsersIllustration } from '@/components/common'
+import { CreateUserCard, type CreateUserOutcome } from '@/components/admin/CreateUserCard'
+import { UserFeatures } from '@/components/admin/UserFeatures'
+import { UsersListCard } from '@/components/admin/UsersListCard'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { CARD_HEADER_DIVIDED, PRIMARY_GRADIENT } from '@/lib/styles'
-import { createUserSchema, type CreateUserFormValues } from '@/schemas/admin'
+import type { CreateUserFormValues, PreviewUser } from '@/schemas/admin'
 
 export default function AdminUsersPage() {
-  const [showPassword, setShowPassword] = useState(false)
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<CreateUserFormValues>({
-    resolver: zodResolver(createUserSchema),
-    defaultValues: { username: '', password: '' },
-  })
+  // Held in memory only: there is no endpoint to create, list or delete users, so nothing is sent or kept.
+  const [users, setUsers] = useState<PreviewUser[]>([])
 
-  function onValid() {
-    toast.info('Demo only: user not created', {
-      description: 'The form is valid, but the backend has no user-creation endpoint, so nothing was saved.',
-    })
-    reset()
-  }
+  const create = useCallback(
+    (values: CreateUserFormValues): CreateUserOutcome => {
+      const username = values.username // already trimmed by the schema
+      if (users.some((user) => user.username.toLowerCase() === username.toLowerCase())) {
+        return { ok: false, field: 'username', message: 'This username is already in the preview list' }
+      }
+      // The password is validated by the form and goes no further: it is not kept anywhere.
+      setUsers((current) => [{ id: crypto.randomUUID(), username, createdAt: new Date() }, ...current])
+      toast.info('Added to the preview list only', {
+        description: 'Nothing was sent to a server or saved, and this user cannot sign in.',
+      })
+      return { ok: true }
+    },
+    [users],
+  )
+
+  const remove = useCallback((id: string) => setUsers((current) => current.filter((user) => user.id !== id)), [])
 
   return (
-    <>
+    <div className="space-y-5">
       <PageHeader
-        icon={ShieldCheck}
+        icon={Users}
         title="User Management"
-        description="Create application users (static administration form)."
+        description="Create and manage application users for the Document Management System."
+        illustration={<UsersIllustration className="-my-2 h-24 w-auto lg:h-28" />}
       />
-      <Alert className="mb-5 border-warning/50 bg-warning/10">
-        <FlaskConical aria-hidden="true" />
-        <AlertTitle>Frontend demonstration only</AlertTitle>
-        <AlertDescription>
-          The supplied API has no user-creation or user-listing endpoint. This form validates input and
-          shows the intended interface, but nothing is sent to a server, saved, or used to sign in.
+
+      <Alert className="border-indigo-200 bg-indigo-50/70 text-indigo-950">
+        <Info className="size-5 text-indigo-600" aria-hidden="true" />
+        <AlertTitle className="font-semibold text-indigo-700">Frontend demonstration only</AlertTitle>
+        <AlertDescription className="text-indigo-950/80">
+          The supplied API has no user-creation or user-listing endpoint. This form validates input and shows the
+          intended interface, but nothing is sent to a server, saved, or used to sign in.
         </AlertDescription>
       </Alert>
 
-      <div className="grid gap-5 lg:grid-cols-5">
-        <Card className="lg:col-span-2">
-          <CardHeader className={CARD_HEADER_DIVIDED}>
-            <CardTitle>
-              <IconTitle icon={UserPlus}>Create user</IconTitle>
-            </CardTitle>
-            <CardDescription>Enter a username and a password.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit(onValid)} noValidate className="space-y-4">
-              <FormField id="username" label="Username" required error={errors.username?.message}>
-                <Input
-                  id="username"
-                  autoComplete="off"
-                  aria-invalid={Boolean(errors.username)}
-                  aria-describedby="username-message"
-                  {...register('username')}
-                />
-              </FormField>
-              <FormField id="password" label="Password" required error={errors.password?.message}>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    className="pr-10"
-                    aria-invalid={Boolean(errors.password)}
-                    aria-describedby="password-message"
-                    {...register('password')}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="absolute top-1/2 right-1 -translate-y-1/2"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    aria-pressed={showPassword}
-                    onClick={() => setShowPassword((s) => !s)}
-                  >
-                    {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-                  </Button>
-                </div>
-              </FormField>
-              <Button type="submit" className={`w-full ${PRIMARY_GRADIENT}`}>
-                <UserPlus aria-hidden="true" />
-                Create user
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-3">
-          <CardHeader className={CARD_HEADER_DIVIDED}>
-            <CardTitle>
-              <IconTitle icon={Users}>Users</IconTitle>
-            </CardTitle>
-            <CardDescription>Existing application users.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <EmptyState
-              icon={Users}
-              title="No users to list"
-              description="There is no endpoint to list users, so this table stays empty."
-            />
-          </CardContent>
-        </Card>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <CreateUserCard onCreate={create} />
+        <UsersListCard users={users} onRemove={remove} />
       </div>
-    </>
+
+      <UserFeatures />
+    </div>
   )
 }
