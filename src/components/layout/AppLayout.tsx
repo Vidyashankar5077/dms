@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Header } from './Header'
 import { MobileNav } from './MobileNav'
-import { SidebarNav } from './SidebarNav'
 
-/** Authenticated application shell: fixed sidebar (lg+), drawer (<lg), header. */
+/** Authenticated application shell: top header with navigation (drawer below lg) and a full-width main area. */
 export function AppLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
@@ -17,18 +16,12 @@ export function AppLayout() {
         Skip to main content
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-sidebar-border bg-linear-to-b from-sidebar to-[oklch(0.18_0.075_267)] lg:block">
-        <SidebarNav />
-      </aside>
-
       <MobileNav open={mobileNavOpen} onOpenChange={setMobileNavOpen} />
 
-      <div className="flex min-h-svh flex-col lg:pl-60">
+      <div className="flex min-h-svh flex-col">
         <Header onOpenNav={() => setMobileNavOpen(true)} />
-        <main id="main-content" className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-7xl">
-            <Outlet />
-          </div>
+        <main id="main-content" className="w-full flex-1 px-4 py-5 sm:px-6 lg:px-8">
+          <Outlet />
         </main>
       </div>
     </div>

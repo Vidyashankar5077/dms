@@ -64,14 +64,14 @@ function StorageNotice() {
   )
 }
 
-/** Shared by the fixed desktop sidebar and the mobile drawer. */
+/** Navigation content of the mobile drawer (desktop uses HeaderNav). */
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col text-sidebar-foreground">
       <div className="shrink-0 px-5 pt-5 pb-4">
         <Brand />
       </div>
-      <nav aria-label="Primary" className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
+      <nav aria-label="Mobile primary" className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
         <NavGroup items={MAIN_NAV} onNavigate={onNavigate} />
         <NavGroup heading="Administration" items={ADMIN_NAV} onNavigate={onNavigate} />
       </nav>
