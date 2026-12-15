@@ -10,6 +10,8 @@ interface FormFieldProps {
   hint?: string
   required?: boolean
   className?: string
+  /** Optional extra classes for the label (e.g. larger type on marketing-style screens). */
+  labelClassName?: string
   children: ReactNode
 }
 
@@ -18,10 +20,10 @@ interface FormFieldProps {
  * `aria-invalid` and `aria-describedby={`${id}-message`}` when it renders
  * an error or hint.
  */
-export function FormField({ id, label, error, hint, required, className, children }: FormFieldProps) {
+export function FormField({ id, label, error, hint, required, className, labelClassName, children }: FormFieldProps) {
   return (
     <div className={cn('space-y-2', className)}>
-      <Label htmlFor={id}>
+      <Label htmlFor={id} className={labelClassName}>
         {label}
         {required ? (
           <span className="text-destructive" aria-hidden="true">

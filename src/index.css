@@ -139,4 +139,17 @@
   html {
     @apply font-sans;
     }
+  /* Tailwind 4 resets buttons to the default cursor; restore the hand on anything clickable. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  summary,
+  select:not(:disabled),
+  input:is([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="file"]):not(:disabled) {
+    cursor: pointer;
+    }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+    }
 }
