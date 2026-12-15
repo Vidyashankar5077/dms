@@ -1,22 +1,40 @@
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { Download, Eye, FileText, Loader2 } from 'lucide-react'
-import { memo } from 'react'
+import { memo, useEffect, useRef, type CSSProperties } from 'react'
 import type { DocumentRecord } from '@/adapters/searchAdapters'
 import { RowCheckbox } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { VIRTUALIZE_ABOVE } from '@/constants/search'
 import { cn } from '@/lib/utils'
 import { formatDocumentDate } from '@/utils/date'
 
 /**
- * Fixed row height. Rows never wrap (text truncates), which is what lets Phase 6
- * swap `rows.map` for a windowed list: with a constant height the virtualiser
- * needs no measuring. Keep it in sync with the `h-16` class below.
+ * Fixed row height. Rows never wrap (text truncates and the row clips), which is
+ * what lets the list be windowed without measuring every row: position =
+ * index × height, exactly. Keep it in sync with the `h-18` class below
+ * (Tailwind spacing 18 = 4.5rem = 72px).
  */
-export const ROW_HEIGHT_PX = 64
+export const ROW_HEIGHT_PX = 72
+
+/** Rows rendered beyond the visible ones, so scrolling and Tab never meet a gap. */
+const OVERSCAN_ROWS = 8
+
+/** Height assumed before the scroll area has been measured (first paint, tests). */
+const INITIAL_VIEWPORT_PX = 640
 
 const VISIBLE_TAGS = 3
 const NO_FILE_HINT = 'No file location is available for this document'
+
+/**
+ * One grid template per breakpoint, shared by the header and every row so the
+ * columns line up. Columns appear only where they fit: category and date from
+ * `md`, tags from `xl` and the uploader from `2xl` (the sidebar takes 16rem at
+ * `lg`). The uploader column exists only when some row has one.
+ */
+const GRID_BASE =
+  'grid grid-cols-[2.5rem_minmax(0,1fr)_5.5rem] md:grid-cols-[2.5rem_minmax(0,1fr)_12rem_7rem_5.5rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_12rem_7rem_15rem_5.5rem]'
+const GRID_WITH_UPLOADER = `${GRID_BASE} 2xl:grid-cols-[2.5rem_minmax(0,1fr)_12rem_7rem_15rem_9rem_5.5rem]`
 
 interface DocumentResultsTableProps {
   rows: readonly DocumentRecord[]
@@ -35,8 +53,22 @@ interface DocumentResultsTableProps {
   onDownload: (key: string) => void
   /** True while the next page loads and these rows are still the previous ones. */
   stale?: boolean
+  /** Window the list above this many rows (default `VIRTUALIZE_ABOVE`; tests lower it). */
+  virtualizeAbove?: number
 }
 
+/**
+ * Results as an ARIA table made of divs (`role=table/row/cell`).
+ *
+ * Why not <table>: a window of absolutely positioned rows cannot live inside a
+ * table's layout, and tables have no fixed row heights to compute offsets from.
+ * The roles, `aria-rowcount` and `aria-rowindex` keep the semantics, so screen
+ * readers still announce "row 4 of 1,001" even though only ~25 rows are in the
+ * DOM.
+ *
+ * Above `virtualizeAbove` rows only the rows in view (plus overscan) are
+ * mounted, inside a scroll area. Small pages render normally.
+ */
 export function DocumentResultsTable({
   rows,
   firstRowNumber,
@@ -48,53 +80,127 @@ export function DocumentResultsTable({
   onPreview,
   onDownload,
   stale = false,
+  virtualizeAbove = VIRTUALIZE_ABOVE,
 }: DocumentResultsTableProps) {
+  // Rows the server has not confirmed yet cannot be selected.
+  const selectableCount = rows.filter((row) => !row.pending).length
   const selectedCount = rows.filter((row) => selectedKeys.has(row.key)).length
-  const allSelected = rows.length > 0 && selectedCount === rows.length
+  const allSelected = selectableCount > 0 && selectedCount === selectableCount
   // Only show a column when this page has something to put in it.
   const showUploader = rows.some((row) => row.uploadedBy)
+  const grid = showUploader ? GRID_WITH_UPLOADER : GRID_BASE
+
+  const virtualized = rows.length > virtualizeAbove
+  const scrollRef = useRef<HTMLDivElement>(null)
+  // TanStack Virtual returns functions that cannot be memoised, which the React Compiler lint warns about.
+  // This project does not use the React Compiler, and nothing memoised receives the virtualizer.
+  // oxlint-disable-next-line react/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: virtualized ? rows.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT_PX,
+    overscan: OVERSCAN_ROWS,
+    initialRect: { width: 0, height: INITIAL_VIEWPORT_PX },
+  })
+
+  // A different page is a different list: start at the top.
+  const firstKey = rows[0]?.key
+  useEffect(() => {
+    if (virtualized) virtualizer.scrollToOffset(0)
+  }, [firstKey, virtualized, virtualizer])
+
+  const renderRow = (row: DocumentRecord, index: number, style?: CSSProperties) => (
+    <DocumentRow
+      key={row.key}
+      row={row}
+      rowNumber={firstRowNumber + index}
+      ariaRowIndex={index + 2}
+      grid={grid}
+      selected={selectedKeys.has(row.key)}
+      showUploader={showUploader}
+      canOpen={accessibleKeys.has(row.key)}
+      busy={busyKeys.has(row.key)}
+      style={style}
+      onToggle={onToggleRow}
+      onPreview={onPreview}
+      onDownload={onDownload}
+    />
+  )
+
+  const table = (
+    <div
+      role="table"
+      aria-label="Search results"
+      aria-rowcount={rows.length + 1}
+      aria-busy={stale}
+      className={cn('text-sm transition-opacity', stale && 'opacity-60')}
+    >
+      <div role="rowgroup" className={cn(virtualized && 'sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]')}>
+        <div role="row" aria-rowindex={1} className={cn(grid, 'h-10 items-center gap-x-2 border-b px-2 font-medium')}>
+          <div role="columnheader" className="pl-2">
+            <RowCheckbox
+              label="Select all rows on this page"
+              checked={allSelected}
+              indeterminate={selectedCount > 0 && !allSelected}
+              onCheckedChange={onToggleAll}
+            />
+          </div>
+          <div role="columnheader">Document</div>
+          <div role="columnheader" className="hidden md:block">
+            Category
+          </div>
+          <div role="columnheader" className="hidden md:block">
+            Date
+          </div>
+          <div role="columnheader" className="hidden xl:block">
+            Tags
+          </div>
+          {showUploader ? (
+            <div role="columnheader" className="hidden 2xl:block">
+              Uploaded by
+            </div>
+          ) : null}
+          <div role="columnheader" className="pr-2 text-right">
+            <span className="sr-only">Actions</span>
+          </div>
+        </div>
+      </div>
+
+      <div
+        role="rowgroup"
+        style={virtualized ? { height: virtualizer.getTotalSize(), position: 'relative' } : undefined}
+      >
+        {virtualized
+          ? virtualizer.getVirtualItems().map((item) => {
+              const row = rows[item.index]
+              return row
+                ? renderRow(row, item.index, {
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${item.start}px)`,
+                  })
+                : null
+            })
+          : rows.map((row, index) => renderRow(row, index))}
+      </div>
+    </div>
+  )
+
+  if (!virtualized) return table
 
   return (
-    <div className={cn('transition-opacity', stale && 'opacity-60')} aria-busy={stale}>
-      <Table>
-        <caption className="sr-only">Search results</caption>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="w-10 pl-4">
-              <RowCheckbox
-                label="Select all rows on this page"
-                checked={allSelected}
-                indeterminate={selectedCount > 0 && !allSelected}
-                onCheckedChange={onToggleAll}
-              />
-            </TableHead>
-            <TableHead>Document</TableHead>
-            <TableHead className="hidden md:table-cell">Category</TableHead>
-            <TableHead className="hidden md:table-cell">Date</TableHead>
-            <TableHead className="hidden lg:table-cell">Tags</TableHead>
-            {showUploader ? <TableHead className="hidden xl:table-cell">Uploaded by</TableHead> : null}
-            <TableHead className="w-24 pr-4 text-right">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, index) => (
-            <DocumentRow
-              key={row.key}
-              row={row}
-              rowNumber={firstRowNumber + index}
-              selected={selectedKeys.has(row.key)}
-              showUploader={showUploader}
-              canOpen={accessibleKeys.has(row.key)}
-              busy={busyKeys.has(row.key)}
-              onToggle={onToggleRow}
-              onPreview={onPreview}
-              onDownload={onDownload}
-            />
-          ))}
-        </TableBody>
-      </Table>
+    // The scroll area is focusable so keyboard users can scroll it with the arrow keys / PageUp / PageDown.
+    <div
+      ref={scrollRef}
+      role="region"
+      aria-label={`Search results, ${rows.length.toLocaleString()} rows, scrollable`}
+      tabIndex={0}
+      data-virtualized="true"
+      className="max-h-[min(70vh,44rem)] overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+    >
+      {table}
     </div>
   )
 }
@@ -102,10 +208,14 @@ export function DocumentResultsTable({
 interface DocumentRowProps {
   row: DocumentRecord
   rowNumber: number
+  /** 1-based position in the whole table including the header row. */
+  ariaRowIndex: number
+  grid: string
   selected: boolean
   showUploader: boolean
   canOpen: boolean
   busy: boolean
+  style: CSSProperties | undefined
   onToggle: (key: string, checked: boolean) => void
   onPreview: (key: string) => void
   onDownload: (key: string) => void
@@ -114,10 +224,13 @@ interface DocumentRowProps {
 const DocumentRow = memo(function DocumentRow({
   row,
   rowNumber,
+  ariaRowIndex,
+  grid,
   selected,
   showUploader,
   canOpen,
   busy,
+  style,
   onToggle,
   onPreview,
   onDownload,
@@ -126,25 +239,45 @@ const DocumentRow = memo(function DocumentRow({
   const subtitle = row.fileName ? row.remarks : undefined
   const category = [row.majorHead, row.minorHead].filter(Boolean).join(' › ')
   const date = row.documentDate ? formatDocumentDate(row.documentDate) : undefined
+  const pending = row.pending === true
 
   return (
-    <TableRow className="h-16" data-state={selected ? 'selected' : undefined}>
-      <TableCell className="w-10 pl-4">
+    <div
+      role="row"
+      aria-rowindex={ariaRowIndex}
+      data-state={selected ? 'selected' : undefined}
+      data-pending={pending ? 'true' : undefined}
+      style={style}
+      className={cn(
+        grid,
+        'h-18 items-center gap-x-2 overflow-hidden border-b px-2 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted',
+        pending && 'bg-accent/40',
+      )}
+    >
+      <div role="cell" className="pl-2">
         <RowCheckbox
           label={`Select row ${rowNumber}`}
           checked={selected}
+          disabled={pending}
           onCheckedChange={(checked) => onToggle(row.key, checked)}
         />
-      </TableCell>
+      </div>
 
-      <TableCell className="max-w-0 min-w-48">
+      <div role="cell" className="min-w-0">
         <div className="flex items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
             <FileText className="size-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="truncate font-medium" title={title}>
-              {title}
+            <p className="flex items-center gap-2 font-medium">
+              <span className="truncate" title={title}>
+                {title}
+              </span>
+              {pending ? (
+                <Badge variant="outline" className="shrink-0" title="Just added; waiting for the server to confirm it">
+                  Syncing
+                </Badge>
+              ) : null}
             </p>
             {subtitle ? (
               <p className="truncate text-xs text-muted-foreground" title={subtitle}>
@@ -157,21 +290,29 @@ const DocumentRow = memo(function DocumentRow({
             </p>
           </div>
         </div>
-      </TableCell>
+      </div>
 
-      <TableCell className="hidden md:table-cell">
-        {category ? <span className="whitespace-nowrap">{category}</span> : <Empty />}
-      </TableCell>
-      <TableCell className="hidden whitespace-nowrap md:table-cell">
+      <div role="cell" className="hidden min-w-0 md:block">
+        {category ? (
+          <span className="block truncate" title={category}>
+            {category}
+          </span>
+        ) : (
+          <Empty />
+        )}
+      </div>
+      <div role="cell" className="hidden whitespace-nowrap md:block">
         {date ?? <Empty />}
-      </TableCell>
-      <TableCell className="hidden lg:table-cell">
+      </div>
+      <div role="cell" className="hidden min-w-0 xl:block">
         <TagList tags={row.tags} />
-      </TableCell>
+      </div>
       {showUploader ? (
-        <TableCell className="hidden xl:table-cell">{row.uploadedBy ?? <Empty />}</TableCell>
+        <div role="cell" className="hidden min-w-0 truncate 2xl:block">
+          {row.uploadedBy ?? <Empty />}
+        </div>
       ) : null}
-      <TableCell className="pr-4">
+      <div role="cell" className="pr-2">
         <div className="flex justify-end gap-1">
           <Button
             variant="ghost"
@@ -194,8 +335,8 @@ const DocumentRow = memo(function DocumentRow({
             {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
           </Button>
         </div>
-      </TableCell>
-    </TableRow>
+      </div>
+    </div>
   )
 })
 
@@ -212,10 +353,10 @@ function TagList({ tags }: { tags: readonly string[] }) {
   const shown = tags.slice(0, VISIBLE_TAGS)
   const hidden = tags.slice(VISIBLE_TAGS)
   return (
-    <ul className="flex flex-nowrap items-center gap-1" aria-label="Tags">
+    <ul className="flex flex-nowrap items-center gap-1 overflow-hidden" aria-label="Tags">
       {shown.map((tag) => (
-        <li key={tag}>
-          <Badge variant="secondary" className="max-w-32 truncate">
+        <li key={tag} className="min-w-0">
+          <Badge variant="secondary" className="max-w-28 truncate">
             {tag}
           </Badge>
         </li>

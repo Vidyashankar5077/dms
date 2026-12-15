@@ -1,5 +1,6 @@
 import { Menu } from 'lucide-react'
 import { useMatches } from 'react-router-dom'
+import { OfflineIndicator } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import type { RouteHandle } from '@/routes/types'
 import { UserMenu } from './UserMenu'
@@ -25,6 +26,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">{title ?? 'Document Manager'}</p>
       </div>
+      <OfflineIndicator />
       <UserMenu />
     </header>
   )

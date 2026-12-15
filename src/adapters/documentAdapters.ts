@@ -1,8 +1,8 @@
-import { ApiError } from '@/services/errors'
-import { describeShapeJson, isRecord } from '@/utils/shape'
+import { parseResponse } from '@/schemas/api/parse'
+import { firstText, messageBodySchema, objectBodySchema, tagsResponseSchema } from '@/schemas/api/responses'
 
 /**
- * Response adapters for the upload and tag endpoints.
+ * Response adapters for the upload and tag endpoints, validated with Zod.
  *
  * Neither success response has been observed (the Postman collection has no
  * saved responses and a login needs a registered number; see API docs, A-14
@@ -22,13 +22,9 @@ export interface SaveDocumentResult {
 }
 
 export function adaptSaveDocumentResponse(raw: unknown): SaveDocumentResult {
-  if (!isRecord(raw)) {
-    throw new ApiError('unexpected-response', 'The server sent an unexpected response after the upload.', {
-      details: describeShapeJson(raw),
-    })
-  }
-  const text = [raw.message, raw.data].find((v): v is string => typeof v === 'string' && v.trim() !== '')
-  return { message: text?.trim() }
+  parseResponse(objectBodySchema, raw, 'The server sent an unexpected response after the upload.')
+  const body = messageBodySchema.parse(raw)
+  return { message: firstText(body.message, body.data) }
 }
 
 /**
@@ -36,36 +32,15 @@ export function adaptSaveDocumentResponse(raw: unknown): SaveDocumentResult {
  *   - a top-level array, or the same array under `data`
  *   - items are plain strings, or objects with a string `tag_name`
  *     (`tag_name` is the key the same API uses for tags in requests).
+ * See `tagsResponseSchema`.
  */
-function extractTagList(raw: unknown): unknown[] | undefined {
-  if (Array.isArray(raw)) return raw
-  if (isRecord(raw) && Array.isArray(raw.data)) return raw.data
-  return undefined
-}
-
-function tagNameOf(item: unknown): string | undefined {
-  if (typeof item === 'string') return item
-  if (isRecord(item) && typeof item.tag_name === 'string') return item.tag_name
-  return undefined
-}
-
 export function adaptTagsResponse(raw: unknown): string[] {
-  const list = extractTagList(raw)
-  if (!list) {
-    throw new ApiError('unexpected-response', 'Tag suggestions came back in an unrecognised format.', {
-      details: describeShapeJson(raw),
-    })
-  }
+  const list = parseResponse(tagsResponseSchema, raw, 'Tag suggestions came back in an unrecognised format.')
 
   const names: string[] = []
   const seen = new Set<string>()
   for (const item of list) {
-    const name = tagNameOf(item)?.trim()
-    if (name === undefined) {
-      throw new ApiError('unexpected-response', 'Tag suggestions contained an unrecognised item.', {
-        details: describeShapeJson(list.slice(0, 1)),
-      })
-    }
+    const name = (typeof item === 'string' ? item : item.tag_name).trim()
     const key = name.toLowerCase()
     if (name && !seen.has(key)) {
       seen.add(key)

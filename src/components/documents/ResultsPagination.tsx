@@ -57,7 +57,7 @@ export function ResultsPagination({
             onValueChange={(value) => onPageSizeChange(Number(value))}
             disabled={disabled}
           >
-            <SelectTrigger id="page-size" size="sm" className="w-18">
+            <SelectTrigger id="page-size" size="sm" className="w-22">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

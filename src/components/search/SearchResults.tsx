@@ -1,10 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, FileSearch, Loader2, SearchX } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import type { SearchResultPage } from '@/adapters/searchAdapters'
 import { ApiErrorAlert, ConfirmDialog, EmptyState } from '@/components/common'
+import { CachedResultsBanner } from '@/components/documents/CachedResultsBanner'
 import { DocumentPreviewDialog } from '@/components/documents/DocumentPreviewDialog'
 import { DocumentResultsTable } from '@/components/documents/DocumentResultsTable'
 import { FileAccessBanner } from '@/components/documents/FileAccessBanner'
@@ -14,6 +14,7 @@ import { ZipProgressDialog } from '@/components/documents/ZipProgressDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { env } from '@/config/env'
+import type { SearchQueryData } from '@/hooks/useDocumentSearch'
 import { useRowSelection } from '@/hooks/useRowSelection'
 import { useZipDownload, zipBaseName } from '@/hooks/useZipDownload'
 import { queryKeys } from '@/lib/queryKeys'
@@ -30,7 +31,7 @@ const ZIP_CONFIRM_THRESHOLD = 200
 
 interface SearchResultsProps {
   state: SearchState
-  search: UseQueryResult<SearchResultPage> & { request: SearchRequest }
+  search: UseQueryResult<SearchQueryData> & { request: SearchRequest }
   onPageChange: (page: number) => void
   onPageSizeChange: (size: number) => void
   onClearFilters: () => void
@@ -45,7 +46,8 @@ export function SearchResults({
 }: SearchResultsProps) {
   const { data, error, isError, isPending, isFetching, isPlaceholderData, refetch, request } = search
   const rows = useMemo(() => data?.rows ?? [], [data])
-  const keys = useMemo(() => rows.map((row) => row.key), [rows])
+  // Optimistic rows (an upload the server has not confirmed) cannot be selected.
+  const keys = useMemo(() => rows.filter((row) => !row.pending).map((row) => row.key), [rows])
   const { selected, toggle, toggleAll, clear } = useRowSelection(JSON.stringify(request), keys)
   const queryClient = useQueryClient()
 
@@ -68,6 +70,16 @@ export function SearchResults({
 
   const filtered = hasActiveFilters(state.filters)
   const total = data?.total
+
+  // Tell the user when saved results have been replaced by live ones.
+  const source = data?.source
+  const previousSource = useRef(source)
+  useEffect(() => {
+    if (previousSource.current === 'cache' && source === 'network') {
+      toast.success('Back online', { description: 'The results were refreshed.' })
+    }
+    previousSource.current = source
+  }, [source])
 
   // --- single download / preview ------------------------------------------
   const downloadKey = useCallback(
@@ -181,6 +193,10 @@ export function SearchResults({
           />
         ) : null}
 
+        {data?.source === 'cache' ? (
+          <CachedResultsBanner cachedAt={data.cachedAt} retrying={isFetching} onRetry={() => void refetch()} />
+        ) : null}
+
         {isPending ? (
           <ResultsSkeleton rows={Math.min(state.pageSize, 8)} />
         ) : isError && !data ? (
@@ -251,7 +267,7 @@ export function SearchResults({
 }
 
 function describeCount(
-  search: UseQueryResult<SearchResultPage>,
+  search: UseQueryResult<SearchQueryData>,
   state: SearchState,
   total: number | undefined,
 ): string {
@@ -260,7 +276,7 @@ function describeCount(
   const count = search.data?.rows.length ?? 0
   if (count === 0) return 'No documents to show.'
   if (total !== undefined) {
-    return `${total.toLocaleString()} ${total === 1 ? 'document' : 'documents'} found`
+    return `${total.toLocaleString()} ${total === 1 ? 'document' : 'documents'} found${search.data?.source === 'cache' ? ' (saved copy)' : ''}`
   }
   return `Page ${state.page}`
 }
@@ -314,7 +330,7 @@ function EmptyResults({
  * adapter does not map, as keys and types, never values. Paste this to
  * finish the adapter.
  */
-function DevResponseNotice({ data }: { data: SearchResultPage }) {
+function DevResponseNotice({ data }: { data: SearchQueryData }) {
   if (!data.sampleShape) return null
   return (
     <details className="mx-6 mt-4 rounded-md border border-dashed p-3 text-xs text-muted-foreground">

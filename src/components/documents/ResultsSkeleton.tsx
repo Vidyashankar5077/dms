@@ -12,13 +12,13 @@ export function ResultsSkeleton({ rows = 8 }: { rows?: number }) {
             <TableHead>Document</TableHead>
             <TableHead className="hidden md:table-cell">Category</TableHead>
             <TableHead className="hidden md:table-cell">Date</TableHead>
-            <TableHead className="hidden lg:table-cell">Tags</TableHead>
+            <TableHead className="hidden xl:table-cell">Tags</TableHead>
             <TableHead className="w-24" />
           </TableRow>
         </TableHeader>
         <TableBody>
           {Array.from({ length: rows }, (_, i) => (
-            <TableRow key={i} className="h-16 hover:bg-transparent">
+            <TableRow key={i} className="h-18 hover:bg-transparent">
               <TableCell className="w-10 pl-4">
                 <Skeleton className="size-4" />
               </TableCell>
@@ -37,7 +37,7 @@ export function ResultsSkeleton({ rows = 8 }: { rows?: number }) {
               <TableCell className="hidden md:table-cell">
                 <Skeleton className="h-4 w-20" />
               </TableCell>
-              <TableCell className="hidden lg:table-cell">
+              <TableCell className="hidden xl:table-cell">
                 <Skeleton className="h-5 w-28" />
               </TableCell>
               <TableCell className="pr-4">

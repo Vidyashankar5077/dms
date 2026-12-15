@@ -40,8 +40,22 @@ async function* single(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
   yield bytes
 }
 
+/** Defence in depth: the page already validated the inputs, but this worker never fetches a non-http(s) URL. */
+function assertHttpUrl(url: string): void {
+  let protocol: string
+  try {
+    protocol = new URL(url).protocol
+  } catch {
+    throw new FileAccessError('http', 'The file location is not a valid address.')
+  }
+  if (protocol !== 'http:' && protocol !== 'https:') {
+    throw new FileAccessError('http', 'Only http(s) file locations can be added to a ZIP.')
+  }
+}
+
 async function read(input: ZipInput, signal: AbortSignal | undefined): Promise<AsyncIterable<Uint8Array>> {
   if (input.source.kind === 'demo') return single(createDemoFile(input.source.spec).bytes)
+  assertHttpUrl(input.source.url)
 
   let response: Response
   try {
@@ -54,11 +68,35 @@ async function read(input: ZipInput, signal: AbortSignal | undefined): Promise<A
   return response.body ? streamChunks(response.body) : single(new Uint8Array(await response.arrayBuffer()))
 }
 
-let controller: AbortController | undefined
+let running = false
+
+/** What the user can be told about a failure; anything unexpected gets the generic text. */
+function describeFailure(error: unknown): { code: 'too-large' | 'failed'; message: string } {
+  if (error instanceof ZipLimitError || error instanceof FileAccessError) {
+    return { code: error instanceof ZipLimitError ? 'too-large' : 'failed', message: error.message }
+  }
+  // Allocating the final archive can exhaust memory; that is a size problem, not a bug.
+  if (error instanceof RangeError || (error instanceof DOMException && error.name === 'QuotaExceededError')) {
+    return { code: 'too-large', message: 'The browser ran out of memory building this ZIP. Try fewer files.' }
+  }
+  return { code: 'failed', message: 'The ZIP could not be created.' }
+}
+
+// A bug or an unhandled rejection inside the worker must reach the page as a
+// message, not vanish: the page would otherwise wait until the stall timeout.
+const scopeEvents = self as unknown as {
+  addEventListener: (type: 'error' | 'unhandledrejection', listener: () => void) => void
+}
+const reportCrash = () =>
+  post({ type: 'error', code: 'failed', message: 'The ZIP worker hit an unexpected error.', failed: [] })
+scopeEvents.addEventListener('error', reportCrash)
+scopeEvents.addEventListener('unhandledrejection', reportCrash)
 
 scope.onmessage = async (event) => {
-  if (event.data.type !== 'start') return
-  controller = new AbortController()
+  if (event.data?.type !== 'start') return
+  if (running) return // one job per worker; the page starts a fresh worker for each ZIP
+  running = true
+  const controller = new AbortController()
   const { inputs } = event.data
 
   try {
@@ -91,14 +129,6 @@ scope.onmessage = async (event) => {
     })
   } catch (error) {
     if (isAbortError(error)) return // the page terminated or cancelled us; nothing to report
-    post({
-      type: 'error',
-      code: error instanceof ZipLimitError ? 'too-large' : 'failed',
-      message:
-        error instanceof ZipLimitError || error instanceof FileAccessError
-          ? error.message
-          : 'The ZIP could not be created.',
-      failed: [],
-    })
+    post({ type: 'error', ...describeFailure(error), failed: [] })
   }
 }

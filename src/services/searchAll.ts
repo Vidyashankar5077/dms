@@ -1,5 +1,5 @@
 import type { DocumentRecord } from '@/adapters/searchAdapters'
-import { MAX_PAGE_SIZE } from '@/constants/search'
+import { API_MAX_LENGTH } from '@/constants/search'
 import type { SearchFormValues } from '@/schemas/search'
 import { buildSearchRequest } from './searchRequest'
 import { searchDocuments } from './searchService'
@@ -29,7 +29,7 @@ export async function collectAllResults(
     signal,
     onProgress,
     maxRows = MAX_COLLECTED_ROWS,
-    pageSize = MAX_PAGE_SIZE,
+    pageSize = API_MAX_LENGTH,
   }: {
     signal?: AbortSignal
     onProgress?: (progress: CollectProgress) => void

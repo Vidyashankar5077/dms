@@ -1,6 +1,11 @@
 import { env } from '@/config/env'
+import { parseResponse } from '@/schemas/api/parse'
+import { rowTagsSchema, searchEnvelopeSchema, searchRowSchema, textFieldSchema } from '@/schemas/api/responses'
+import { searchResultPageSchema, type DocumentRecord, type SearchResultPage } from '@/schemas/api/search'
 import { ApiError } from '@/services/errors'
-import { describeShapeJson, isRecord } from '@/utils/shape'
+import { describeShapeJson } from '@/utils/shape'
+
+export type { DocumentRecord, SearchResultPage }
 
 /**
  * Response adapter for POST /searchDocumentEntry.
@@ -11,6 +16,9 @@ import { describeShapeJson, isRecord } from '@/utils/shape'
  * is a change to the constants below and nothing else.
  *
  * Rules it follows:
+ *  - Every layer is validated with Zod (`schemas/api/responses.ts`): the
+ *    envelope, each row, each tag list, and finally the adapter's own output
+ *    (`searchResultPageSchema`).
  *  - It never invents data. A field that cannot be located is `undefined` and
  *    the UI shows nothing for it; ids, file names and file URLs are NOT mapped
  *    at all until a real row shows their key names (`null` below).
@@ -53,46 +61,10 @@ export const ROW_FIELD_KEYS: RowFieldKeys = {
   uploadedBy: ['uploaded_by', 'user_id'],
 }
 
-/**
- * Where the total row count lives (assumption A-16/A-23). `start`/`length` are
- * DataTables parameter names, so DataTables' `recordsFiltered` (count after
- * filtering) then `recordsTotal` are tried. When neither is present the total
- * is simply unknown and pagination falls back to next/previous only.
- */
-const TOTAL_KEYS = ['recordsFiltered', 'recordsTotal'] as const
-
-export interface DocumentRecord {
-  /**
-   * Stable key for React and row selection. It is the server id only when the
-   * id field is mapped; otherwise it is positional (`row-<offset>`) and is
-   * NEVER presented as a document id.
-   */
-  key: string
-  id: string | undefined
-  fileName: string | undefined
-  fileUrl: string | undefined
-  majorHead: string | undefined
-  minorHead: string | undefined
-  /** Exactly as the server sent it; format with `formatDocumentDate`. */
-  documentDate: string | undefined
-  remarks: string | undefined
-  tags: string[]
-  uploadedBy: string | undefined
-}
-
-export interface SearchResultPage {
-  rows: DocumentRecord[]
-  /** Total rows matching the filters, or `undefined` if the server did not say. */
-  total: number | undefined
-  /** Row keys present in the response that no field above consumed (diagnostic). */
-  unmappedKeys: string[]
-  /** Masked structure of the first row (diagnostic; keys and types only). */
-  sampleShape: string | undefined
-}
-
-function unexpected(message: string, raw: unknown): ApiError {
-  return new ApiError('unexpected-response', message, { details: describeShapeJson(raw) })
-}
+// Where the total row count lives (assumption A-16/A-23): DataTables'
+// `recordsFiltered` then `recordsTotal`; see `searchEnvelopeSchema`. When
+// neither is present the total is unknown and pagination falls back to
+// next/previous only.
 
 function pick(row: Record<string, unknown>, keys: readonly string[] | null): unknown {
   if (!keys) return undefined
@@ -102,36 +74,7 @@ function pick(row: Record<string, unknown>, keys: readonly string[] | null): unk
   return undefined
 }
 
-function toText(value: unknown): string | undefined {
-  if (typeof value === 'string') return value.trim() === '' ? undefined : value.trim()
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
-  return undefined
-}
-
-function toTags(value: unknown, sample: unknown): string[] {
-  if (value === undefined || value === '') return []
-  if (!Array.isArray(value)) throw unexpected('Document tags came back in an unrecognised format.', sample)
-  const tags: string[] = []
-  for (const item of value) {
-    const name = typeof item === 'string' ? item : isRecord(item) ? item.tag_name : undefined
-    if (typeof name !== 'string') {
-      throw unexpected('Document tags came back in an unrecognised format.', sample)
-    }
-    if (name.trim()) tags.push(name.trim())
-  }
-  return tags
-}
-
-function extractEnvelope(raw: unknown): { list: unknown[]; total: number | undefined } | undefined {
-  if (Array.isArray(raw)) return { list: raw, total: undefined }
-  if (isRecord(raw) && Array.isArray(raw.data)) {
-    const total = TOTAL_KEYS.map((key) => raw[key]).find(
-      (v): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0,
-    )
-    return { list: raw.data, total }
-  }
-  return undefined
-}
+const text = (value: unknown): string | undefined => textFieldSchema.parse(value)
 
 function consumedKeys(keys: RowFieldKeys): ReadonlySet<string> {
   return new Set(Object.values(keys).flatMap((list) => (list ? [...list] : [])))
@@ -147,35 +90,39 @@ export function adaptSearchResponse(
   keys: RowFieldKeys = ROW_FIELD_KEYS,
 ): SearchResultPage {
   const consumed = consumedKeys(keys)
-  const envelope = extractEnvelope(raw)
-  if (!envelope) {
-    throw unexpected('The search results came back in an unrecognised format.', raw)
-  }
+  const { list, total } = parseResponse(
+    searchEnvelopeSchema,
+    raw,
+    'The search results came back in an unrecognised format.',
+  )
 
-  const { list, total } = envelope
   const sample = list.slice(0, 1)
   const records: Omit<DocumentRecord, 'key'>[] = []
   const unmapped = new Set<string>()
   let recognisedFields = 0
 
   for (const item of list) {
-    if (!isRecord(item)) throw unexpected('A search result row was not an object.', sample)
+    const row = parseResponse(searchRowSchema, item, 'A search result row was not an object.', sample)
+    const tags = parseResponse(
+      rowTagsSchema,
+      pick(row, keys.tags),
+      'Document tags came back in an unrecognised format.',
+      sample,
+    )
 
     const record: Omit<DocumentRecord, 'key'> = {
-      id: toText(pick(item, keys.id)),
-      fileName: toText(pick(item, keys.fileName)),
-      fileUrl: toText(pick(item, keys.fileUrl)),
-      majorHead: toText(pick(item, keys.majorHead)),
-      minorHead: toText(pick(item, keys.minorHead)),
-      documentDate: toText(pick(item, keys.documentDate)),
-      remarks: toText(pick(item, keys.remarks)),
-      tags: toTags(pick(item, keys.tags), sample),
-      uploadedBy: toText(pick(item, keys.uploadedBy)),
+      id: text(pick(row, keys.id)),
+      fileName: text(pick(row, keys.fileName)),
+      fileUrl: text(pick(row, keys.fileUrl)),
+      majorHead: text(pick(row, keys.majorHead)),
+      minorHead: text(pick(row, keys.minorHead)),
+      documentDate: text(pick(row, keys.documentDate)),
+      remarks: text(pick(row, keys.remarks)),
+      tags,
+      uploadedBy: text(pick(row, keys.uploadedBy)),
     }
-    recognisedFields += Object.entries(record).filter(([, v]) =>
-      Array.isArray(v) ? v.length > 0 : v !== undefined,
-    ).length
-    for (const key of Object.keys(item)) if (!consumed.has(key)) unmapped.add(key)
+    recognisedFields += Object.values(record).filter((v) => (Array.isArray(v) ? v.length > 0 : v !== undefined)).length
+    for (const key of Object.keys(row)) if (!consumed.has(key)) unmapped.add(key)
     records.push(record)
   }
 
@@ -183,13 +130,17 @@ export function adaptSearchResponse(
   // layout is not what this adapter was written for. Show the structure
   // instead of a table of blanks.
   if (records.length > 0 && recognisedFields === 0) {
-    throw unexpected('The search results did not contain any recognised document fields.', sample)
+    throw new ApiError('unexpected-response', 'The search results did not contain any recognised document fields.', {
+      details: describeShapeJson(sample),
+    })
   }
 
   const ids = records.map((r) => r.id)
   const idsUsable = ids.every((id) => id !== undefined) && new Set(ids).size === ids.length
 
-  return {
+  // Last line of defence: the adapter's own output must satisfy the schema the
+  // UI and the offline cache rely on.
+  return searchResultPageSchema.parse({
     rows: records.map((record, index) => ({
       ...record,
       key: idsUsable && record.id ? record.id : `row-${start + index}`,
@@ -197,5 +148,18 @@ export function adaptSearchResponse(
     total,
     unmappedKeys: [...unmapped].sort(),
     sampleShape: list.length > 0 ? describeShapeJson(list[0]) : undefined,
+  })
+}
+
+/**
+ * Joins the pages of one large request (see `splitSearchRequest`) back into a
+ * single page. The first page that reports a total supplies it.
+ */
+export function mergeSearchPages(pages: readonly SearchResultPage[]): SearchResultPage {
+  return {
+    rows: pages.flatMap((page) => page.rows),
+    total: pages.find((page) => page.total !== undefined)?.total,
+    unmappedKeys: [...new Set(pages.flatMap((page) => page.unmappedKeys))].sort(),
+    sampleShape: pages.find((page) => page.sampleShape !== undefined)?.sampleShape,
   }
 }

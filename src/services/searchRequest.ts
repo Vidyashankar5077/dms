@@ -1,4 +1,10 @@
-import { searchRequestSchema, type SearchRequest } from '@/schemas/api/search'
+import { API_MAX_LENGTH } from '@/constants/search'
+import {
+  searchApiRequestSchema,
+  searchRequestSchema,
+  type SearchApiRequest,
+  type SearchRequest,
+} from '@/schemas/api/search'
 import type { SearchFormValues } from '@/schemas/search'
 import { formatApiDate } from '@/utils/date'
 import { pageToStart } from '@/utils/pagination'
@@ -24,4 +30,24 @@ export function buildSearchRequest(
     filterId: '',
     search: { value: filters.query.trim() },
   })
+}
+
+/**
+ * Splits one page request into HTTP requests of at most `API_MAX_LENGTH` rows,
+ * consecutive and non-overlapping, each validated as an API payload. A page of
+ * 1,000 rows is ten requests; the server's real `length` limit is unknown, so
+ * no request ever asks for more than the modest, conventional maximum.
+ */
+export function splitSearchRequest(request: SearchRequest, maxLength = API_MAX_LENGTH): SearchApiRequest[] {
+  const chunks: SearchApiRequest[] = []
+  for (let offset = 0; offset < request.length; offset += maxLength) {
+    chunks.push(
+      searchApiRequestSchema.parse({
+        ...request,
+        start: request.start + offset,
+        length: Math.min(maxLength, request.length - offset),
+      }),
+    )
+  }
+  return chunks
 }

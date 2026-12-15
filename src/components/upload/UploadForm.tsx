@@ -1,26 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CheckCircle2, UploadCloud } from 'lucide-react'
+import { UploadCloud } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Controller, useForm, useWatch, type DefaultValues } from 'react-hook-form'
-import { toast } from 'sonner'
-import {
-  ApiErrorAlert,
-  DatePickerField,
-  FormField,
-  Spinner,
-  TagAutocompleteInput,
-} from '@/components/common'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { DatePickerField, FormField, TagAutocompleteInput } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { MAJOR_HEADS, MINOR_HEAD_LABEL, MINOR_HEADS } from '@/constants/heads'
 import { UPLOAD_LIMITS } from '@/constants/upload'
-import { useUploadDocument } from '@/hooks/useUploadDocument'
+import { useUploadDocument, useUploads, type UploadItem } from '@/hooks/useUploadDocument'
 import { uploadFormSchema, type UploadFormValues } from '@/schemas/upload'
 import { FileDropzone } from './FileDropzone'
-import { UploadProgressBar } from './UploadProgressBar'
+import { RecentUploads } from './RecentUploads'
 
 const EMPTY_VALUES: DefaultValues<UploadFormValues> = {
   documentDate: undefined,
@@ -29,11 +21,6 @@ const EMPTY_VALUES: DefaultValues<UploadFormValues> = {
   tags: [],
   remarks: '',
   file: undefined,
-}
-
-interface UploadedSummary {
-  fileName: string
-  tagCount: number
 }
 
 export function UploadForm() {
@@ -53,63 +40,60 @@ export function UploadForm() {
   const file = useWatch({ control, name: 'file' })
   const minorOptions = majorHead ? MINOR_HEADS[majorHead] : []
 
-  const { upload, cancel, reset: resetMutation, progress, isPending, error } = useUploadDocument()
-  const [uploaded, setUploaded] = useState<UploadedSummary | null>(null)
+  const { upload, cancel, dismiss } = useUploadDocument()
+  const uploads = useUploads()
+  const hasUploadInFlight = uploads.some((item) => item.status === 'pending')
   // Remounting the fields clears widget-internal state (typed tag text, file input).
   const [formKey, setFormKey] = useState(0)
-  const successRef = useRef<HTMLDivElement>(null)
+  const activityRef = useRef<HTMLDivElement>(null)
+  // Bumped on each accepted submit; the effect below then moves focus to the activity list.
+  const [focusRequest, setFocusRequest] = useState(0)
 
-  // Move focus to the confirmation so keyboard/screen-reader users notice it.
   useEffect(() => {
-    if (uploaded) successRef.current?.focus()
-  }, [uploaded])
+    if (focusRequest === 0) return
+    // Wait one frame so the new list entry has rendered.
+    const frame = requestAnimationFrame(() => activityRef.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [focusRequest])
 
   // Closing the tab mid-upload would silently lose it.
   useEffect(() => {
-    if (!isPending) return
+    if (!hasUploadInFlight) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [isPending])
+  }, [hasUploadInFlight])
 
+  /**
+   * Optimistic: the upload is listed and the form is emptied straight away, so
+   * the next document can be entered while this one is still going up. If it
+   * fails, its values are kept in the list ("Retry" / "Edit again").
+   */
   function onSubmit(values: UploadFormValues) {
-    const started = upload(values, {
-      onSuccess: () => {
-        setUploaded({ fileName: values.file.name, tagCount: values.tags.length })
-        toast.success('Document uploaded', { description: values.file.name })
-        reset(EMPTY_VALUES)
-        setFormKey((k) => k + 1)
-      },
-    })
-    // A duplicate submit (upload already running) is ignored entirely.
-    if (started) setUploaded(null)
+    // A duplicate submit (the same file already uploading) is ignored entirely.
+    if (upload(values) === null) return
+    reset(EMPTY_VALUES)
+    setFormKey((k) => k + 1)
+    setFocusRequest((n) => n + 1) // moves focus to the list so the feedback is noticed
+  }
+
+  function editAgain(values: UploadFormValues) {
+    reset(values)
+    setFormKey((k) => k + 1)
+  }
+
+  function retry(item: UploadItem) {
+    if (upload(item.values) !== null) dismiss(item.mutationId)
   }
 
   return (
     <>
-      {uploaded ? (
-        <div ref={successRef} tabIndex={-1} className="mb-6 outline-none">
-          <Alert className="border-success/40 bg-success/10">
-            <CheckCircle2 className="text-success" aria-hidden="true" />
-            <AlertTitle>Upload complete</AlertTitle>
-            <AlertDescription>
-              “{uploaded.fileName}” was uploaded
-              {uploaded.tagCount > 0 ? ` with ${uploaded.tagCount} tag${uploaded.tagCount === 1 ? '' : 's'}` : ''}.
-              The form is ready for another document.
-            </AlertDescription>
-          </Alert>
-        </div>
-      ) : null}
+      <div ref={activityRef} tabIndex={-1} className="outline-none">
+        <RecentUploads onCancel={cancel} onRetry={retry} onEdit={editAgain} onDismiss={dismiss} />
+      </div>
 
-      {error ? (
-        <div className="mb-6">
-          <ApiErrorAlert error={error} title="Upload failed" />
-          <p className="mt-2 text-sm text-muted-foreground">Your entries are kept. Fix the problem and upload again.</p>
-        </div>
-      ) : null}
-
-      <form onSubmit={handleSubmit(onSubmit)} noValidate aria-busy={isPending}>
-        <fieldset disabled={isPending} className="min-w-0" key={formKey}>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <fieldset className="min-w-0" key={formKey}>
           <legend className="sr-only">Document upload</legend>
           <div className="grid gap-6 lg:grid-cols-3">
             <Card className="lg:col-span-2">
@@ -127,7 +111,6 @@ export function UploadForm() {
                         id="documentDate"
                         value={field.value}
                         onChange={field.onChange}
-                        disabled={isPending}
                         aria-invalid={Boolean(errors.documentDate)}
                         aria-describedby="documentDate-message"
                       />
@@ -178,7 +161,7 @@ export function UploadForm() {
                     control={control}
                     name="minorHead"
                     render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange} disabled={!majorHead || isPending}>
+                      <Select value={field.value} onValueChange={field.onChange} disabled={!majorHead}>
                         <SelectTrigger
                           id="minorHead"
                           className="w-full"
@@ -220,7 +203,6 @@ export function UploadForm() {
                         onChange={field.onChange}
                         maxTags={UPLOAD_LIMITS.maxTags}
                         maxTagLength={UPLOAD_LIMITS.maxTagLength}
-                        disabled={isPending}
                         aria-invalid={Boolean(errors.tags)}
                         aria-describedby="tags-message"
                       />
@@ -261,7 +243,6 @@ export function UploadForm() {
                       id="file"
                       value={file}
                       onChange={(next) => field.onChange(next)}
-                      disabled={isPending}
                       invalid={Boolean(errors.file)}
                       aria-describedby="file-message"
                     />
@@ -277,25 +258,21 @@ export function UploadForm() {
           </div>
         </fieldset>
 
-        <div className="mt-6 space-y-3">
-          {progress ? <UploadProgressBar progress={progress} fileName={file?.name} onCancel={cancel} /> : null}
+        <div className="mt-6">
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
-              disabled={isPending}
               onClick={() => {
                 reset(EMPTY_VALUES)
                 setFormKey((k) => k + 1)
-                setUploaded(null)
-                resetMutation()
               }}
             >
               Reset
             </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? <Spinner /> : <UploadCloud aria-hidden="true" />}
-              {isPending ? 'Uploading…' : 'Upload document'}
+            <Button type="submit">
+              <UploadCloud aria-hidden="true" />
+              Upload document
             </Button>
           </div>
         </div>

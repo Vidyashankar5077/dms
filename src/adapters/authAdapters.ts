@@ -1,3 +1,5 @@
+import { parseResponse } from '@/schemas/api/parse'
+import { firstText, messageBodySchema, objectBodySchema, tokenSchema } from '@/schemas/api/responses'
 import { ApiError } from '@/services/errors'
 import { describeShapeJson, isRecord } from '@/utils/shape'
 
@@ -26,13 +28,9 @@ export interface GenerateOtpResult {
  * is not otherwise interpreted.
  */
 export function adaptGenerateOtpResponse(raw: unknown): GenerateOtpResult {
-  if (!isRecord(raw)) {
-    throw new ApiError('unexpected-response', 'The server sent an unexpected response when requesting the OTP.', {
-      details: describeShapeJson(raw),
-    })
-  }
-  const text = [raw.message, raw.data].find((v): v is string => typeof v === 'string' && v.trim() !== '')
-  return { message: text?.trim() }
+  parseResponse(objectBodySchema, raw, 'The server sent an unexpected response when requesting the OTP.')
+  const body = messageBodySchema.parse(raw)
+  return { message: firstText(body.message, body.data) }
 }
 
 /**
@@ -63,10 +61,6 @@ export function adaptValidateOtpResponse(
   for (const key of tokenPath) {
     cursor = isRecord(cursor) ? cursor[key] : undefined
   }
-  if (typeof cursor !== 'string' || cursor.trim() === '') {
-    throw new ApiError('unexpected-response', 'The sign-in response did not contain a token.', {
-      details: describeShapeJson(raw),
-    })
-  }
-  return { token: cursor }
+  // A token must be a non-blank string; the check also covers a path that leads nowhere.
+  return { token: parseResponse(tokenSchema, cursor, 'The sign-in response did not contain a token.', raw) }
 }

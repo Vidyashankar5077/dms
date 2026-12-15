@@ -298,6 +298,9 @@ These must **not** be treated as confirmed. Each gets a `// ASSUMPTION(A-n)` mar
 | A-25 | A search row carries a usable http(s) file URL in a top-level field (name unknown; set `VITE_SEARCH_FILE_URL_KEY`). | `getFileSource` | Phase 5 |
 | A-26 | The file host answers a plain cross-origin `GET` (CORS) without the `token` header or cookies. Not verified; failures are reported with the cause that can be told apart. | `loadFile`, `zip.worker.ts` | Phase 5 |
 | A-27 | Fetched bytes are the document itself (PDF or image). Type is taken from the bytes, not the URL, name or Content-Type. | `detectFileFromBytes` | Phase 5 |
+| A-28 | The server accepts `length` up to 100 (the client never sends more; pages above 100 rows are split into several requests). The real maximum is unknown. | `API_MAX_LENGTH`, `splitSearchRequest` | Phase 6 |
+| A-29 | Row order returned by the server is stable enough to concatenate consecutive `start`/`length` chunks into one page, and is replayed as received from the offline cache. | `mergeSearchPages`, `searchCache` | Phase 6 |
+| A-30 | Tag-suggestion matching is substring-based (used only to place optimistic suggestions in cached lists; the next refetch corrects any mismatch). | `optimisticUpload` | Phase 6 |
 
 ---
 
@@ -488,3 +491,34 @@ validated with Zod, cross-tab sign-out sync, route guards with an open-redirect-
 1. From the search response (dev panel on `/search`), tell me the field that holds the file URL (and file name, id).
 2. Open one URL in a new tab, then run `fetch(url)` from the app's origin: report whether it loads, its `Content-Type`, and whether CORS blocks it.
 3. Check whether the file host needs the `token` header (a 401/403 from the fetch).
+
+---
+
+## 14. Phase 6 (performance and resilience) status
+
+No new endpoints. Everything below sits in front of the same five.
+
+**Validation.** `src/schemas/api/responses.ts` holds Zod schemas for every response; `parseResponse` raises `ApiError('unexpected-response')` with only keys and types. The success bodies of validateOTP, search, saveDocumentEntry and documentTags have still **not been observed**, so the schemas are deliberately permissive about unknown extra keys and strict about the structure the adapters need.
+
+**Page vs request (A-28).** The UI may show up to 1,000 rows per page. Each page is split into requests of `length ≤ 100` (`start` advanced accordingly), fetched four at a time, stopping early on a short page or the reported total. One failed chunk fails the page and cancels its siblings. If the server is found to accept larger lengths, raise `API_MAX_LENGTH` in `src/constants/search.ts`.
+
+**Optimistic updates.** Upload only. `onMutate` adds a pending row (`pending: true`) to cached first-page results the new document would match, and adds new tag names to cached suggestion lists; `onError` removes exactly that; `onSettled` invalidates. Pending rows are never saved to IndexedDB, selected or zipped.
+
+**Delete: not available.** There is no delete endpoint in the collection (§4.1). No delete UI or optimistic removal exists. If an endpoint appears, add a service function and a `useMutation` using the same `onMutate`/`onError`/`onSettled` pattern as `useUploadDocument` (remove the row from cached pages; restore on error).
+
+**Tags.** There is no create/edit-tag endpoint (§4.3); tags are created implicitly by `saveDocumentEntry`. Optimistic tag handling therefore only updates cached suggestions (A-30).
+
+**Offline cache policy.**
+
+| Aspect | Value |
+|---|---|
+| Store | IndexedDB `dms-offline` (v1), object store `searchPages`, key = `[owner, request]` |
+| Fallback trigger | `ApiError` kinds `network` and `timeout` only |
+| TTL | 24 h (`SEARCH_CACHE_TTL_MS`) |
+| Versioning | `CACHE_SCHEMA_VERSION = 1`; other versions are deleted on read |
+| Scope | the signed-in mobile number; other owners' entries are ignored and deleted |
+| Capacity | 30 entries; oldest pruned |
+| Integrity | re-validated with Zod on read; malformed entries deleted |
+| Clearing | on sign-out and on a cross-tab sign-out |
+
+Cache failures (private mode, quota, blocked IndexedDB) never break search; they only disable the fallback. Uploads are not queued while offline: they fail with a retryable entry (A-29 covers ordering).

@@ -80,8 +80,8 @@ The API has no endpoint for category master data, so Minor Head lists are static
 - Fields: document date, category (Personal/Professional), dependent name/department, tags, remarks and one file.
 - Tags: type to search existing tags (debounced `POST /documentTags`) or create new ones; new tags are saved by the backend as part of the upload.
 - File: drag and drop or browse. PDF and images only; type, size **and file content** (magic bytes) are checked, so a renamed file is rejected.
-- Upload sends `multipart/form-data` (`file` + a JSON-string `data` field) to `POST /saveDocumentEntry` with the `token` header, shows progress, supports cancel, blocks duplicate submissions, and resets the form on success. Entries are kept on failure.
-- Success invalidates the `documents` and `tags` query caches.
+- Upload sends `multipart/form-data` (`file` + a JSON-string `data` field) to `POST /saveDocumentEntry` with the `token` header, is **optimistic**: the upload appears at once under *Recent uploads* (and as a "Syncing" row in cached search results), the form is freed for the next document, and a failure rolls everything back and offers Retry / Edit again. Progress, cancel and duplicate-file protection are built in. See *Performance and resilience* below.
+- Settling (success or failure) invalidates the `documents` and `tags` query caches.
 
 ## Document search
 
@@ -90,7 +90,7 @@ The API has no endpoint for category master data, so Minor Head lists are static
 - **State lives in the URL** (`/search?q=…&major=…&minor=…&tag=…&from=…&to=…&page=…&size=…`), so refresh, back/forward and shared links restore the same results. Invalid or hand-edited values fall back to defaults.
 - Loading skeletons, empty (no matches / no documents / page past the end) and error states with retry. The previous page stays visible, dimmed, while the next one loads.
 - Row selection (per page; cleared when the page or filters change); selected rows feed the ZIP button.
-- Rows are fixed height with a memoised row component and stable callbacks, ready to be windowed in Phase 6.
+- Page sizes go up to 1,000; large pages are windowed (virtualised), see below.
 - **The response layout is unverified.** `src/adapters/searchAdapters.ts` is the only place that knows it; unrecognised layouts fail closed with the masked structure. Ids, file names and file URLs are not mapped yet. In development, a collapsible panel under the table lists response fields the adapter did not use. See API doc §12.
 
 ## Preview, download and ZIP
@@ -102,6 +102,14 @@ The API has no endpoint for category master data, so Minor Head lists are static
 - **Download:** fetched with a plain `GET` (no cookies, no `token` header: whether the file host wants it is unverified) and saved through a blob link, which works cross-origin. A blocked or failed read gives a specific message (not found / refused / unreachable or CORS) plus an "Open file" fallback.
 - **ZIP:** "Download all as ZIP" gathers **every** matching result (all pages, capped at 5,000); with rows selected it zips just those. A confirmation appears above 200 files. The archive is built by **fflate inside a native Web Worker** (`src/workers/zip.worker.ts`): files are fetched in the worker, so nothing heavy runs on the page. Progress, cancel, per-file failure reporting and duplicate-name handling are built in. Archives are assembled in memory, so one ZIP is limited to 1 GB.
 - **Demo files (labelled fallback):** while rows have no file location, a **Use demo files** button replaces them with PDFs/PNGs/CSVs generated in the browser (`src/demo/`). They are plainly marked as stand-ins in the table banner, the preview, the ZIP summary and every toast; they are not your documents. Hide the option with `VITE_DEMO_FILES=false`; delete `src/demo/` to remove it.
+
+## Performance and resilience
+
+- **Optimistic uploads (TanStack Query `onMutate` / `onError` / `onSettled`).** `onMutate` snapshots and edits the cached search and tag-suggestion data, `onError` restores precisely what this upload changed (leaving other updates alone), `onSettled` refetches. Several uploads can run at once. **Delete is not implemented**: the backend has no delete endpoint, so there is nothing real to call (and no fake one). Tags can only be created as part of an upload (there is no tag-edit endpoint), so "tag changes" are the optimistic suggestion updates.
+- **Virtualised results** (`@tanstack/react-virtual`). Above 50 rows only the visible rows (plus 8 overscan) are in the DOM; 1,000 rows in a page stay at about 20 DOM rows. The table is an ARIA table (`role=table/row/cell`, `aria-rowcount`, `aria-rowindex`) inside a keyboard-focusable scroll region with a sticky header. A page of up to 1,000 rows is fetched as several requests of at most 100 (the server's real maximum `length` is unknown), 4 at a time, failing as a whole.
+- **ZIP in a Web Worker** (fflate): inputs are Zod-validated before the worker starts; worker construction errors, `error`/`messageerror`, a stall watchdog (90 s without progress) and out-of-memory conditions all surface as typed errors.
+- **Runtime validation (Zod):** forms, request payloads (before sending) and **every API response**. An unrecognised response fails closed with an `unexpected-response` error showing only the masked structure (keys and types, never values).
+- **Offline cache (IndexedDB via `idb`):** each successful search page is saved (`dms-offline` / `searchPages`). If a later search fails because the network is down or the request timed out, the saved copy is shown with a banner ("You are offline" or "The server could not be reached", plus when it was saved), and a header "Offline" pill appears while the browser reports no connection. Saved results refresh automatically when connectivity returns, and every 30 s while the server is unreachable. Business, server (5xx) and malformed-response errors are **not** masked by the cache. Entries expire after 24 h, are versioned (`CACHE_SCHEMA_VERSION`; a mismatch discards them), are scoped to the signed-in mobile number, are re-validated on read, capped at 30 pages, and are wiped on sign-out. Uploads are **not** queued offline.
 
 ## Project structure
 
