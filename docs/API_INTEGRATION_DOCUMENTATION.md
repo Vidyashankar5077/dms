@@ -522,3 +522,34 @@ No new endpoints. Everything below sits in front of the same five.
 | Clearing | on sign-out and on a cross-tab sign-out |
 
 Cache failures (private mode, quota, blocked IndexedDB) never break search; they only disable the fallback. Uploads are not queued while offline: they fail with a retryable entry (A-29 covers ordering).
+
+---
+
+## 15. Phase 7 (final verification) status
+
+**Live probes, 2026-12-15 (dummy values only).**
+
+| Call | Result |
+|---|---|
+| `generateOTP` with an unregistered number | HTTP 200 `{"status":false,"data":"This Mobile Number is not yet Registered."}` |
+| `validateOTP` with a wrong OTP | HTTP 200 `{"status":false,"message":"Error : Invalid OTP"}` |
+| `searchDocumentEntry`, `documentTags`, `saveDocumentEntry` without or with an invalid token | HTTP 401 `{"message":"Un-Authorized Request.","status":false}` |
+| CORS preflight from a `*.vercel.app` origin asking for `token,content-type` | HTTP 200, `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Headers: token,content-type` |
+
+These match §1.1 and §8, and confirm that a Vercel-hosted app can call the API directly.
+
+**Configuring the unverified token location.** `VALIDATE_OTP_TOKEN_PATH` is now fed by the optional
+environment variable `VITE_VALIDATE_OTP_TOKEN_PATH` (a dot path such as `data.token`; validated in
+`src/config/env.ts`). It is unset by default, and while unset the adapter still fails closed (A-1/A-2
+are unchanged). This turns "edit a constant and rebuild" into "set a variable and redeploy"; it does
+not guess the path.
+
+**Local mock.** `scripts/mock-api.mjs` implements the five endpoints with **invented** response bodies so
+the application can be exercised without a registered number (`npm run mock:api`, `npm run dev:mock`).
+It is a development tool, is not part of the build, and proves nothing about the real response formats.
+
+**Still needed from a real login** (unchanged): the `validateOTP` success body, the search row structure
+(file URL, file name, id fields), whether the file host allows cross-origin reads without the `token`
+header, the real `saveDocumentEntry` and `documentTags` success bodies, and the maximum accepted `length`.
+
+**Assumptions added in Phase 6 (A-28 to A-30)** are listed in §5.

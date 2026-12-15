@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Download, Eye, FileText, Loader2 } from 'lucide-react'
-import { memo, useEffect, useRef, type CSSProperties } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import type { DocumentRecord } from '@/adapters/searchAdapters'
 import { RowCheckbox } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
@@ -109,7 +109,7 @@ export function DocumentResultsTable({
     if (virtualized) virtualizer.scrollToOffset(0)
   }, [firstKey, virtualized, virtualizer])
 
-  const renderRow = (row: DocumentRecord, index: number, style?: CSSProperties) => (
+  const renderRow = (row: DocumentRecord, index: number, offsetPx?: number) => (
     <DocumentRow
       key={row.key}
       row={row}
@@ -120,7 +120,7 @@ export function DocumentResultsTable({
       showUploader={showUploader}
       canOpen={accessibleKeys.has(row.key)}
       busy={busyKeys.has(row.key)}
-      style={style}
+      offsetPx={offsetPx}
       onToggle={onToggleRow}
       onPreview={onPreview}
       onDownload={onDownload}
@@ -174,13 +174,7 @@ export function DocumentResultsTable({
           ? virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index]
               return row
-                ? renderRow(row, item.index, {
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    transform: `translateY(${item.start}px)`,
-                  })
+                ? renderRow(row, item.index, item.start)
                 : null
             })
           : rows.map((row, index) => renderRow(row, index))}
@@ -215,7 +209,8 @@ interface DocumentRowProps {
   showUploader: boolean
   canOpen: boolean
   busy: boolean
-  style: CSSProperties | undefined
+  /** Vertical offset when the list is windowed (rows are absolutely positioned); undefined otherwise. */
+  offsetPx: number | undefined
   onToggle: (key: string, checked: boolean) => void
   onPreview: (key: string) => void
   onDownload: (key: string) => void
@@ -230,7 +225,7 @@ const DocumentRow = memo(function DocumentRow({
   showUploader,
   canOpen,
   busy,
-  style,
+  offsetPx,
   onToggle,
   onPreview,
   onDownload,
@@ -240,6 +235,8 @@ const DocumentRow = memo(function DocumentRow({
   const category = [row.majorHead, row.minorHead].filter(Boolean).join(' › ')
   const date = row.documentDate ? formatDocumentDate(row.documentDate) : undefined
   const pending = row.pending === true
+  // Built here from a number (not passed as an object) so a row whose offset did not change stays memoised.
+  const style = offsetPx === undefined ? undefined : { position: 'absolute' as const, top: 0, left: 0, width: '100%', transform: `translateY(${offsetPx}px)` }
 
   return (
     <div

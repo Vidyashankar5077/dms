@@ -1,5 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
-import { PageLoader } from '@/components/common'
+import { PageLoader } from '@/components/common/LoadingState'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import RouteErrorPage from '@/pages/RouteErrorPage'

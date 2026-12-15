@@ -11,6 +11,27 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Stable vendor chunks: they change far less often than app code, so a returning
+        // visitor re-downloads only the (small) app chunk after a deploy.
+        codeSplitting: {
+          groups: [
+            { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 40 },
+            { name: 'router-vendor', test: /node_modules[\\/](react-router|react-router-dom)[\\/]/, priority: 30 },
+            { name: 'query-vendor', test: /node_modules[\\/]@tanstack[\\/]/, priority: 30 },
+            { name: 'http-vendor', test: /node_modules[\\/]axios[\\/]/, priority: 30 },
+            {
+              name: 'ui-vendor',
+              test: /node_modules[\\/](@radix-ui|radix-ui|@floating-ui|sonner|lucide-react|aria-hidden|react-remove-scroll[\w-]*|react-style-singleton|use-callback-ref|use-sidecar|get-nonce)[\\/]/,
+              priority: 20,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     // Enables Testing Library's automatic cleanup between tests.

@@ -1,6 +1,6 @@
 import { Menu } from 'lucide-react'
 import { useMatches } from 'react-router-dom'
-import { OfflineIndicator } from '@/components/common'
+import { OfflineIndicator } from '@/components/common/OfflineIndicator'
 import { Button } from '@/components/ui/button'
 import type { RouteHandle } from '@/routes/types'
 import { UserMenu } from './UserMenu'

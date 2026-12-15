@@ -1,6 +1,8 @@
+> **Historical document.** This is the Phase 0 planning document, kept for traceability. The current status of every requirement is in [`ASSIGNMENT_COMPLIANCE.md`](ASSIGNMENT_COMPLIANCE.md) and the README.
+
 # Project Implementation Plan — Allsoft DMS Frontend
 
-Status: **Phase 0 complete. Awaiting approval for Phase 1.**
+Status (at the time of writing): Phase 0 complete.
 Companion document: `API_INTEGRATION_DOCUMENTATION.md` (API facts, unknowns, assumptions).
 
 ---

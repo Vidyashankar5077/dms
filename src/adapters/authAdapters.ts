@@ -1,3 +1,4 @@
+import { env } from '@/config/env'
 import { parseResponse } from '@/schemas/api/parse'
 import { firstText, messageBodySchema, objectBodySchema, tokenSchema } from '@/schemas/api/responses'
 import { ApiError } from '@/services/errors'
@@ -36,13 +37,12 @@ export function adaptGenerateOtpResponse(raw: unknown): GenerateOtpResult {
 /**
  * Path (list of keys) to the token inside the validateOTP success body.
  *
- * `null` means "not verified yet". It must be set from a REAL response, never
- * guessed. While it is null the adapter fails closed and reports the masked
- * response structure so the correct path can be confirmed from evidence.
- *
- * Example once verified: `['data', 'token']`.
+ * `null` means "not verified yet". It must come from a REAL response, never from a
+ * guess: set `VITE_VALIDATE_OTP_TOKEN_PATH` (e.g. `data.token`) once the real body has been
+ * seen. While it is unset the adapter fails closed and reports the masked response
+ * structure so the correct path can be confirmed from evidence.
  */
-export const VALIDATE_OTP_TOKEN_PATH = null as readonly string[] | null
+export const VALIDATE_OTP_TOKEN_PATH: readonly string[] | null = env.validateOtpTokenPath
 
 export function adaptValidateOtpResponse(
   raw: unknown,

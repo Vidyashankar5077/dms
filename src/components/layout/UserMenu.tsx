@@ -1,7 +1,7 @@
 import { LogOut, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/common'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {

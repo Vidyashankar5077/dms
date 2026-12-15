@@ -17,6 +17,8 @@ interface ImportMetaEnv {
   readonly VITE_SEARCH_FILE_URL_KEY?: string
   /** Optional: origin used to resolve relative file URLs. */
   readonly VITE_FILE_BASE_URL?: string
+  /** Optional: dot path to the token in the validateOTP success body (e.g. data.token). */
+  readonly VITE_VALIDATE_OTP_TOKEN_PATH?: string
   /** Optional: "false" hides the demo-files option (default "true"). */
   readonly VITE_DEMO_FILES?: string
 }

@@ -30,6 +30,16 @@ const rowFieldName = z
   .regex(/^[A-Za-z0-9_.-]{1,60}$/, 'must be a plain field name such as file_path')
 
 const envSchema = z.object({
+  /**
+   * Where the token lives in the validateOTP success body, as a dot path (e.g. `data.token`).
+   * That body has not been observed, so nothing is assumed: until this is set, sign-in fails closed.
+   */
+  VITE_VALIDATE_OTP_TOKEN_PATH: optional(
+    z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/, "must be a dot path such as data.token"),
+  ),
   VITE_API_BASE_URL: z.url({
     error: 'VITE_API_BASE_URL must be a valid absolute URL (see .env.example).',
   }),
@@ -69,6 +79,7 @@ if (!parsed.success) {
 /** Validated, typed runtime configuration. The only place env vars are read. */
 export const env = {
   apiBaseUrl: parsed.data.VITE_API_BASE_URL.replace(/\/+$/, ''),
+  validateOtpTokenPath: parsed.data.VITE_VALIDATE_OTP_TOKEN_PATH?.split(".") ?? null,
   maxUploadBytes: Math.round(parsed.data.VITE_MAX_UPLOAD_MB * 1024 * 1024),
   minorHeadOverrides: {
     Personal: parsed.data.VITE_MINOR_HEADS_PERSONAL,
