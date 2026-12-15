@@ -64,6 +64,8 @@ apiClient.interceptors.response.use(
   },
   (error: unknown) => {
     if (error instanceof ApiError) throw error
+    // A deliberate abort (user cancelled, query superseded) is not a failure.
+    if (axios.isCancel(error)) throw error
 
     if (axios.isAxiosError(error)) {
       const response = error.response

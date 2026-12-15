@@ -392,3 +392,38 @@ With these, Section 2 of this document is updated from ❓ to ✅ and the adapte
 **Auth plumbing now implemented**: `token` header injection, `status:false` / 401 / network / timeout / 5xx normalisation
 into `ApiError`, 401 session expiry (only when the request carried a token), `localStorage` session (`dms.session`)
 validated with Zod, cross-tab sign-out sync, route guards with an open-redirect-safe return path.
+
+---
+
+## 11. Phase 3 (upload) status
+
+**Request side: implemented exactly from the Postman collection**
+
+| Endpoint | What the client sends |
+|---|---|
+| `POST /saveDocumentEntry` | `multipart/form-data` with `file` (binary) and `data` (a JSON **string**), header `token`. Content-Type is never set manually, so the browser adds the boundary. |
+| `POST /documentTags` | `{ "term": "<debounced text>" }` as JSON, header `token`. Not called for an empty term. |
+
+`data` is built by `buildUploadMetadata` and re-validated with Zod before sending:
+`major_head`, `minor_head`, `document_date` (`DD-MM-YYYY`), `document_remarks`, `tags: [{ tag_name }]`, `user_id`.
+
+**Response side: still unverified (no registered login was possible)**
+
+| Item | Handling in code | Assumption |
+|---|---|---|
+| `saveDocumentEntry` success body | Any object that is not `status:false` counts as success; nothing else is read (no document id is assumed). | A-19 |
+| `documentTags` response shape | `adaptTagsResponse` accepts a short list of CANDIDATE shapes: an array (top level or under `data`) of strings or `{ tag_name }` objects. Anything else raises `unexpected-response` with the masked structure; the UI then says suggestions are unavailable and tag creation keeps working. In dev the structure is logged to the console. | A-15 |
+| `user_id` | The signed-in mobile number is sent. The Postman example uses `"nitin"`; what the server expects (and whether it derives it from the token) is unknown. One argument in `useUploadDocument`. | A-8 |
+| `document_date` format | `DD-MM-YYYY`, from the single Postman example. One constant in `utils/date.ts`. | A-5 |
+| Strict JSON in `data` | The Postman example is not valid JSON (unquoted keys). We send strict JSON; the server might reject it. | A-9 |
+| Server limits (file size, tag count/length, remarks length) | Client caps are conveniences: 10 MB (override `VITE_MAX_UPLOAD_MB`), 20 tags, 50 chars per tag, 500 chars of remarks. | A-20 |
+
+**There is no API for creating tags or for category master data.** New tags are sent as part of `saveDocumentEntry`
+(the PDF says they are "saved automatically"); Minor Head lists are static sample data, overridable with
+`VITE_MINOR_HEADS_PERSONAL` / `VITE_MINOR_HEADS_PROFESSIONAL`.
+
+**To verify with a real login (checklist)**
+1. Upload a small PDF with 2 tags (one existing, one new) and confirm it succeeds.
+2. Confirm the document appears in `searchDocumentEntry` (Phase 4) and that the new tag is now returned by `documentTags`.
+3. Paste the `documentTags` response structure (dev console prints it if it is not recognised).
+4. Check that a non-JSON-strict or alternate `user_id` is not required.

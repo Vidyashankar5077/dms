@@ -4,8 +4,8 @@ React + TypeScript frontend for the Allsoft Document Management System assignmen
 Users sign in with a mobile OTP, upload and tag documents, search and filter them,
 preview PDFs and images, and download files individually or as a ZIP.
 
-> **Status: Phase 2 (authentication).** Layout, routing, design system, OTP login flow,
-> protected routes, sign-out and the static admin demo are in place. Upload, search,
+> **Status: Phase 3 (document upload).** Layout, routing, design system, OTP login flow,
+> protected routes, the document upload form and the static admin demo are in place. Search,
 > preview/download and the advanced features are **not yet connected** and are marked
 > "Interface preview" in the UI.
 > **Known blocker:** the shape of the `validateOTP` success response has not been verified, so
@@ -39,6 +39,16 @@ npm run dev              # http://localhost:5173
 The app throws a descriptive error on start-up if this variable is missing or not a valid URL.
 Never put secrets in `VITE_*` variables: they are bundled into the client.
 
+### Optional environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_MAX_UPLOAD_MB` | `10` | Client-side upload size cap (the server limit is unknown). |
+| `VITE_MINOR_HEADS_PERSONAL` | John, Tom, Emily, Sophia, Michael | Sample names for the Personal category (comma-separated). |
+| `VITE_MINOR_HEADS_PROFESSIONAL` | Accounts, HR, IT, Finance, Legal, Operations | Sample departments for the Professional category (comma-separated). |
+
+The API has no endpoint for category master data, so Minor Head lists are static, configurable sample data.
+
 ### Scripts
 
 | Script | Purpose |
@@ -62,6 +72,14 @@ Never put secrets in `VITE_*` variables: they are bundled into the client.
 - A 401 on an authenticated request ends the session and returns the user to the login screen.
 - Routes under `/` require a session; `/login` is for signed-out users only.
 - `/admin/users` is a **frontend demonstration only**: the API has no user endpoints.
+
+## Document upload
+
+- Fields: document date, category (Personal/Professional), dependent name/department, tags, remarks and one file.
+- Tags: type to search existing tags (debounced `POST /documentTags`) or create new ones; new tags are saved by the backend as part of the upload.
+- File: drag and drop or browse. PDF and images only; type, size **and file content** (magic bytes) are checked, so a renamed file is rejected.
+- Upload sends `multipart/form-data` (`file` + a JSON-string `data` field) to `POST /saveDocumentEntry` with the `token` header, shows progress, supports cancel, blocks duplicate submissions, and resets the form on success. Entries are kept on failure.
+- Success invalidates the `documents` and `tags` query caches.
 
 ## Project structure
 

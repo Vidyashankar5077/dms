@@ -13,6 +13,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Enables Testing Library's automatic cleanup between tests.
+    globals: true,
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     // Independent of any developer's local .env file.
     env: { VITE_API_BASE_URL: 'https://api.test.invalid/api/documentManagement' },

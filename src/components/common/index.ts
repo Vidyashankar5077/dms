@@ -8,4 +8,5 @@ export { FormSkeleton, PageLoader, Spinner, StatCardSkeleton, TableSkeleton } fr
 export { PageHeader } from './PageHeader'
 export { PreviewNotice } from './PreviewNotice'
 export { StatCard } from './StatCard'
+export { TagAutocompleteInput } from './TagAutocompleteInput'
 export { TagInput } from './TagInput'

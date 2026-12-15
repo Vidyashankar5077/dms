@@ -1,23 +1,45 @@
-import { X } from 'lucide-react'
-import { useId, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { Plus, Tag, X } from 'lucide-react'
+import {
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type FocusEvent,
+  type KeyboardEvent,
+} from 'react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
-interface TagInputProps {
+export interface TagInputProps {
   value: string[]
   onChange: (tags: string[]) => void
   id?: string
   placeholder?: string
   maxTags?: number
+  maxTagLength?: number
   disabled?: boolean
+  /** Existing tags matching the current text (e.g. from the API). */
+  suggestions?: readonly string[]
+  isLoadingSuggestions?: boolean
+  /** True when suggestions could not be loaded; typing new tags still works. */
+  suggestionsUnavailable?: boolean
+  /** Called with the raw text as the user types (debounce in the caller). */
+  onQueryChange?: (query: string) => void
   'aria-invalid'?: boolean
   'aria-describedby'?: string
 }
 
+type Option = { kind: 'existing' | 'create'; label: string }
+
+const norm = (s: string) => s.trim().toLowerCase()
+
 /**
- * Chip/token input. Enter or comma commits a tag; Backspace on an empty field
- * removes the last one. Tag suggestions from the API (`documentTags`) are
- * added in Phase 3 via a debounced query.
+ * Chip input with optional autocomplete (ARIA combobox pattern).
+ *
+ * - Type to search existing tags; ArrowUp/Down + Enter (or click) selects one.
+ * - Enter or comma with no highlighted option creates a new tag from the text.
+ * - Backspace on an empty field removes the last tag; Escape closes the list.
+ * - Tags are de-duplicated case-insensitively and capped by count and length.
  */
 export function TagInput({
   value,
@@ -25,38 +47,123 @@ export function TagInput({
   id,
   placeholder = 'Type a tag and press Enter',
   maxTags = 20,
+  maxTagLength = 50,
   disabled,
+  suggestions = [],
+  isLoadingSuggestions = false,
+  suggestionsUnavailable = false,
+  onQueryChange,
   ...aria
 }: TagInputProps) {
   const [draft, setDraft] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const [notice, setNotice] = useState<string | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
   const generatedId = useId()
-  const inputId = id ?? generatedId
+  const inputId = id ?? `${generatedId}-input`
+  const listId = `${generatedId}-list`
+  const noticeId = `${generatedId}-notice`
 
+  const selected = new Set(value.map(norm))
+  const trimmed = draft.trim()
+  const existing = suggestions.filter((s) => !selected.has(norm(s)))
+  const canCreate =
+    trimmed !== '' &&
+    !selected.has(norm(trimmed)) &&
+    !suggestions.some((s) => norm(s) === norm(trimmed)) &&
+    value.length < maxTags
+  const options: Option[] = [
+    ...existing.map((label) => ({ kind: 'existing' as const, label })),
+    ...(canCreate ? [{ kind: 'create' as const, label: trimmed }] : []),
+  ]
+  const showPopup = open && trimmed !== '' && (options.length > 0 || isLoadingSuggestions || suggestionsUnavailable)
+  const activeOption = active >= 0 && active < options.length ? options[active] : undefined
+
+  function changeDraft(next: string) {
+    setDraft(next)
+    setActive(-1)
+    setOpen(true)
+    setNotice(null)
+    onQueryChange?.(next)
+  }
+
+  function clearDraft() {
+    setDraft('')
+    setActive(-1)
+    onQueryChange?.('')
+  }
+
+  /** Adds one or more tags (comma-separated); returns after clearing the draft. */
   function addTags(raw: string) {
     const incoming = raw
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean)
-    if (incoming.length === 0) return
-    const existing = new Set(value.map((t) => t.toLowerCase()))
-    const next = [...value]
-    for (const tag of incoming) {
-      if (next.length >= maxTags) break
-      if (!existing.has(tag.toLowerCase())) {
-        existing.add(tag.toLowerCase())
-        next.push(tag)
-      }
+    if (incoming.length === 0) {
+      clearDraft()
+      return
     }
-    onChange(next)
-    setDraft('')
+
+    const known = new Set(value.map(norm))
+    const next = [...value]
+    let message: string | null = null
+    for (const tag of incoming) {
+      if (tag.length > maxTagLength) {
+        message = `Tags can be at most ${maxTagLength} characters.`
+        continue
+      }
+      if (known.has(norm(tag))) continue
+      if (next.length >= maxTags) {
+        message = `You can add up to ${maxTags} tags.`
+        break
+      }
+      known.add(norm(tag))
+      next.push(tag)
+    }
+    setNotice(message)
+    if (next.length !== value.length) onChange(next)
+    if (message === null || next.length !== value.length) clearDraft()
+    setOpen(false)
+  }
+
+  function choose(option: Option) {
+    addTags(option.label)
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault()
-      addTags(draft)
-    } else if (e.key === 'Backspace' && draft === '' && value.length > 0) {
-      onChange(value.slice(0, -1))
+    switch (e.key) {
+      case 'ArrowDown':
+        if (options.length === 0) return
+        e.preventDefault()
+        setOpen(true)
+        setActive((i) => (i + 1) % options.length)
+        break
+      case 'ArrowUp':
+        if (options.length === 0) return
+        e.preventDefault()
+        setOpen(true)
+        setActive((i) => (i <= 0 ? options.length - 1 : i - 1))
+        break
+      case 'Enter':
+        e.preventDefault() // never submit the surrounding form from here
+        if (showPopup && activeOption) choose(activeOption)
+        else addTags(draft)
+        break
+      case ',':
+        e.preventDefault()
+        addTags(draft)
+        break
+      case 'Escape':
+        if (open) {
+          e.preventDefault()
+          setOpen(false)
+          setActive(-1)
+        }
+        break
+      case 'Backspace':
+        if (draft === '' && value.length > 0) onChange(value.slice(0, -1))
+        break
     }
   }
 
@@ -68,39 +175,112 @@ export function TagInput({
     }
   }
 
+  function onBlur(e: FocusEvent<HTMLDivElement>) {
+    // Only when focus leaves the whole widget (clicking an option keeps it inside).
+    if (containerRef.current?.contains(e.relatedTarget)) return
+    if (draft.trim() !== '') addTags(draft)
+    setOpen(false)
+  }
+
   return (
-    <div
-      className={cn(
-        'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-background px-2 py-1.5 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-        aria['aria-invalid'] && 'border-destructive focus-within:ring-destructive/20',
-        disabled && 'pointer-events-none opacity-50',
-      )}
-    >
-      {value.map((tag) => (
-        <Badge key={tag} variant="secondary" className="gap-1 pr-1">
-          {tag}
-          <button
-            type="button"
-            onClick={() => onChange(value.filter((t) => t !== tag))}
-            className="rounded-sm p-0.5 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            aria-label={`Remove tag ${tag}`}
-          >
-            <X className="size-3" aria-hidden="true" />
-          </button>
-        </Badge>
-      ))}
-      <input
-        id={inputId}
-        value={draft}
-        disabled={disabled}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        onBlur={() => addTags(draft)}
-        placeholder={value.length === 0 ? placeholder : ''}
-        className="min-w-32 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
-        {...aria}
-      />
+    <div ref={containerRef} className="relative" onBlur={onBlur}>
+      <div
+        className={cn(
+          'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-background px-2 py-1.5 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+          aria['aria-invalid'] && 'border-destructive focus-within:ring-destructive/20',
+          disabled && 'pointer-events-none opacity-50',
+        )}
+        onClick={() => document.getElementById(inputId)?.focus()}
+      >
+        {value.map((tag) => (
+          <Badge key={tag} variant="secondary" className="gap-1 pr-1">
+            {tag}
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={(e) => {
+                e.stopPropagation()
+                onChange(value.filter((t) => t !== tag))
+              }}
+              className="rounded-sm p-0.5 hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              aria-label={`Remove tag ${tag}`}
+            >
+              <X className="size-3" aria-hidden="true" />
+            </button>
+          </Badge>
+        ))}
+        <input
+          id={inputId}
+          role="combobox"
+          aria-expanded={showPopup}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={showPopup && activeOption ? `${listId}-${active}` : undefined}
+          aria-invalid={aria['aria-invalid']}
+          aria-describedby={[aria['aria-describedby'], notice ? noticeId : undefined].filter(Boolean).join(' ') || undefined}
+          autoComplete="off"
+          value={draft}
+          disabled={disabled}
+          onChange={(e) => changeDraft(e.target.value)}
+          onFocus={() => setOpen(true)}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          placeholder={value.length === 0 ? placeholder : ''}
+          className="min-w-32 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
+        />
+      </div>
+
+      {showPopup ? (
+        <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md">
+          <ul id={listId} role="listbox" aria-label="Tag suggestions" className="max-h-56 overflow-auto py-1">
+            {options.map((option, index) => (
+              <li
+                key={`${option.kind}-${option.label}`}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={index === active}
+                // Keep focus in the input so blur does not commit the half-typed text.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(option)}
+                onMouseEnter={() => setActive(index)}
+                className={cn(
+                  'flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm',
+                  index === active && 'bg-accent text-accent-foreground',
+                )}
+              >
+                {option.kind === 'create' ? (
+                  <>
+                    <Plus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate">
+                      Create new tag <span className="font-medium">“{option.label}”</span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Tag className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate">{option.label}</span>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          {isLoadingSuggestions ? (
+            <p role="status" className="border-t px-3 py-1.5 text-xs text-muted-foreground">
+              Searching existing tags…
+            </p>
+          ) : suggestionsUnavailable ? (
+            <p role="status" className="border-t px-3 py-1.5 text-xs text-muted-foreground">
+              Suggestions are unavailable right now. You can still add your own tags.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {notice ? (
+        <p id={noticeId} role="alert" className="mt-1 text-sm text-destructive">
+          {notice}
+        </p>
+      ) : null}
     </div>
   )
 }
