@@ -1,0 +1,44 @@
+import type { ReactNode } from 'react'
+import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
+
+interface FormFieldProps {
+  /** Must match the `id` of the control rendered as `children`. */
+  id: string
+  label: string
+  error?: string
+  hint?: string
+  required?: boolean
+  className?: string
+  children: ReactNode
+}
+
+/**
+ * Label + control + hint/error wrapper. The control should set
+ * `aria-invalid` and `aria-describedby={`${id}-message`}` when it renders
+ * an error or hint.
+ */
+export function FormField({ id, label, error, hint, required, className, children }: FormFieldProps) {
+  return (
+    <div className={cn('space-y-2', className)}>
+      <Label htmlFor={id}>
+        {label}
+        {required ? (
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
+        ) : null}
+      </Label>
+      {children}
+      {error ? (
+        <p id={`${id}-message`} role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={`${id}-message`} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  )
+}
