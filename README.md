@@ -263,8 +263,10 @@ hidden.
   *before/after* exclude the named day, *until/by/since* include it, a month or year alone means the
   whole period. Departments and names are matched only against the known lists; `#tags` and
   *"tagged x"* become tags; leftover meaningful words become a visible text search.
-- **Optional Groq mode.** With `VITE_NL_SEARCH_LLM=true` a **Use AI to interpret** switch (off by
-  default) appears. The sentence goes to the same-origin Vercel Function `api/nl-search.ts`, which
+- **Optional Groq mode.** With `VITE_NL_SEARCH_LLM=true` the AI Search panel asks the server
+  (`GET /api/nl-search`, which returns only whether a key is configured) and shows **AI model
+  available** only if it is; otherwise it says **AI model unavailable** and why. When available, the
+  **Use AI to interpret** switch is on by default and can be turned off. The sentence goes to the same-origin Vercel Function `api/nl-search.ts`, which
   holds `GROQ_API_KEY` and calls Groq. The function requires JSON, same-origin requests and a session
   token header, limits body size and rate (20 requests a minute per client on each instance), puts the
   sentence only in the user message, and returns only validated filters. The browser validates the
@@ -279,8 +281,9 @@ hidden.
 
 **Enabling AI mode on Vercel:** add `GROQ_API_KEY` (and optionally `GROQ_MODEL`) under *Settings →
 Environment Variables*, add `VITE_NL_SEARCH_LLM=true`, redeploy. Never prefix the key with `VITE_`.
-`vite dev` does not run `api/`, so AI mode falls back to the built-in parser locally (use
-`vercel dev` to exercise the function).
+**Locally:** `vite dev` serves `api/nl-search.ts` itself (a dev-only plugin in `vite.config.ts`). Put
+`GROQ_API_KEY=...` in `.env.local` (git-ignored; read only by the dev server's Node process, never
+bundled) and keep `VITE_NL_SEARCH_LLM=true`; restart `npm run dev` after changing env files.
 
 ### 7.2 Auto-tagging with OCR
 

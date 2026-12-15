@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nlSearchRequestSchema, nlSearchResponseSchema } from '../src/schemas/naturalQuery'
-import { handle, resetRateLimit, type Deps } from './nl-search'
+import { handle, resetRateLimit, status, type Deps } from './nl-search'
 
 const KEY = 'gsk_test_key_that_must_never_leak_0123456789'
 
@@ -32,6 +32,16 @@ function deps(over: Partial<Deps> = {}): Deps {
 beforeEach(() => resetRateLimit())
 
 describe('POST /api/nl-search: success', () => {
+  it('reports only whether a key is configured, never the key', async () => {
+    const on = status({ env: { GROQ_API_KEY: KEY } })
+    expect(on.status).toBe(200)
+    const text = await on.text()
+    expect(JSON.parse(text)).toEqual({ available: true })
+    expect(text).not.toContain(KEY)
+    expect(await status({ env: {} }).json()).toEqual({ available: false })
+    expect(await status({ env: { GROQ_API_KEY: '' } }).json()).toEqual({ available: false })
+  })
+
   it('returns validated filters that the client schema accepts', async () => {
     const res = await handle(request(goodBody), deps())
     expect(res.status).toBe(200)

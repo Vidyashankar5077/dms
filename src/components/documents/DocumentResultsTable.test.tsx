@@ -167,6 +167,45 @@ describe('DocumentResultsTable: small pages', () => {
   })
 })
 
+describe('DocumentResultsTable: row presentation', () => {
+  it('shows the file type only when an extension says so, and never guesses otherwise', () => {
+    renderTable([
+      { key: 'a', fileName: 'Invoice_1.pdf', tags: [] },
+      { key: 'b', fileName: 'scan.png', tags: [] },
+      { key: 'c', remarks: 'No file name at all', tags: [] },
+    ])
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(within(rows[0]!).getByRole('img', { name: 'PDF file' })).toBeTruthy()
+    expect(within(rows[1]!).getByRole('img', { name: 'Image file' })).toBeTruthy()
+    expect(within(rows[2]!).getByRole('img', { name: 'Document' })).toBeTruthy()
+  })
+
+  it('shows category › department, tags overflow and the uploader', () => {
+    renderTable([
+      { key: 'a', fileName: 'x.pdf', majorHead: 'Professional', minorHead: 'HR', tags: ['t1', 't2', 't3', 't4'], uploadedBy: 'mock-user' },
+    ])
+    const row = screen.getAllByRole('row')[1]!
+    expect(within(row).getAllByText('Professional › HR').length).toBeGreaterThan(0)
+    expect(within(row).getByText('+2')).toBeTruthy()
+    expect(within(row).getByText('mock-user')).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'Uploaded By' })).toBeTruthy()
+  })
+
+  it('leaves out the uploader column when no row has an uploader', () => {
+    renderTable([{ key: 'a', fileName: 'x.pdf', tags: [] }])
+    expect(screen.queryByRole('columnheader', { name: 'Uploaded By' })).toBeNull()
+  })
+
+  it('offers a per-row actions menu that opens the details', async () => {
+    const user = userEvent.setup()
+    const onOpen = vi.fn()
+    renderTable([{ key: 'a', fileName: 'x.pdf', tags: [] }], { onOpen })
+    await user.click(screen.getByRole('button', { name: 'More actions for x.pdf' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'View details' }))
+    expect(onOpen).toHaveBeenCalledWith('a')
+  })
+})
+
 describe('DocumentResultsTable: optimistic rows', () => {
   it('marks an unconfirmed row "Syncing" and keeps it out of selection and select-all', () => {
     const rows: DocumentRecord[] = [

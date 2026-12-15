@@ -10,7 +10,7 @@ const searchRequestShape = {
   from_date: dateParam,
   to_date: dateParam,
   tags: z.array(z.object({ tag_name: z.string().min(1) })),
-  /** Not part of the assignment's filters; always sent empty. */
+  /** Optional filter (value semantics unverified, API doc §2.4); empty unless the user sets "Uploaded by". */
   uploaded_by: z.string(),
   /** Row offset (not a page number; assumption A-10). */
   start: z.number().int().min(0),

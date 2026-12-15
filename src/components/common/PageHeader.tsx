@@ -10,15 +10,18 @@ interface PageHeaderProps {
   icon?: LucideIcon
   /** Decorative artwork on the right (md and up). Hidden from assistive technology by the caller. */
   illustration?: ReactNode
+  /** Extra classes for the banner (e.g. `mb-0` when the page spaces its sections itself). */
+  className?: string
 }
 
 /** Page banner: the same soft gradient surface as the dashboard welcome card. */
-export function PageHeader({ title, description, actions, icon: Icon, illustration }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, icon: Icon, illustration, className }: PageHeaderProps) {
   return (
     <div
       className={cn(
         'relative mb-5 overflow-hidden rounded-xl bg-linear-to-br from-white via-[oklch(0.97_0.02_268)] to-[oklch(0.94_0.045_270)] px-5 py-4 ring-1 ring-foreground/10 sm:px-6',
         illustration && 'sm:py-5',
+        className,
       )}
     >
       <div

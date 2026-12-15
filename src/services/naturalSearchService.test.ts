@@ -124,3 +124,48 @@ describe('interpretQuery', () => {
     await expect(interpretQuery('HR files', { now: NOW, useAi: true, signal: controller.signal })).rejects.toBeDefined()
   })
 })
+
+describe('checkAiAvailability', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+  const reply = (status: number, body: unknown) =>
+    vi.fn(async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
+
+  it('is unavailable without any request when the deployment does not offer AI', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const { checkAiAvailability } = await load(false)
+    expect(await checkAiAvailability()).toEqual({ available: false, reason: 'not-configured' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('is available when the server reports a key, using a plain GET with no token or body', async () => {
+    const fetchMock = reply(200, { available: true })
+    vi.stubGlobal('fetch', fetchMock)
+    const { checkAiAvailability } = await load(true)
+    expect(await checkAiAvailability()).toEqual({ available: true })
+    const [url, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][])[0]!
+    expect(url).toBe('/api/nl-search')
+    expect(init.method).toBe('GET')
+    expect(init.body).toBeUndefined()
+  })
+
+  it('says "not configured" when the server has no key', async () => {
+    vi.stubGlobal('fetch', reply(200, { available: false }))
+    const { checkAiAvailability } = await load(true)
+    expect(await checkAiAvailability()).toEqual({ available: false, reason: 'not-configured' })
+  })
+
+  it.each([
+    ['a missing function (404)', () => reply(404, 'nope')],
+    ['the SPA fallback HTML', () => reply(200, '<!doctype html><html></html>')],
+    ['an unexpected body', () => reply(200, { ok: 1 })],
+    ['a network failure', () => vi.fn(async () => Promise.reject(new TypeError('offline')))],
+  ])('is unavailable on %s', async (_name, makeFetch) => {
+    vi.stubGlobal('fetch', makeFetch())
+    const { checkAiAvailability } = await load(true)
+    expect(await checkAiAvailability()).toEqual({ available: false, reason: 'unavailable' })
+  })
+})

@@ -183,6 +183,18 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
   })
 }
 
+/**
+ * GET /api/nl-search: lets the page show whether AI mode can work at all. It reveals only a boolean
+ * (is a key configured on the server), never the key or any part of it.
+ */
+export function status(deps: Pick<Deps, 'env'>): Response {
+  return json(200, { available: Boolean(deps.env.GROQ_API_KEY) })
+}
+
+export function GET(): Response {
+  return status({ env: process.env })
+}
+
 export function POST(request: Request): Promise<Response> {
   return handle(request, { fetch: globalThis.fetch.bind(globalThis), env: process.env })
 }

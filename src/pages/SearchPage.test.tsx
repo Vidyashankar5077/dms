@@ -41,7 +41,7 @@ function install(handler: Handler) {
   return requests
 }
 
-const searchBox = () => screen.getByLabelText('Search') as HTMLInputElement
+const searchBox = () => screen.getByLabelText('Search (Keyword)') as HTMLInputElement
 const checkbox = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
 
@@ -137,8 +137,8 @@ describe('SearchPage', () => {
     renderPage('/search?page=2')
     await screen.findByText('Invoice 1')
 
-    await user.type(screen.getByLabelText('Search'), 'invoice')
-    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.type(screen.getByLabelText('Search (Keyword)'), 'invoice')
+    await user.click(screen.getByRole('button', { name: 'Search Documents' }))
 
     await waitFor(() => expect(requests.at(-1)).toMatchObject({ search: { value: 'invoice' }, start: 0 }))
     expect(screen.getByTestId('location').textContent).toBe('?q=invoice')
@@ -186,7 +186,7 @@ describe('SearchPage', () => {
     renderPage('/search?q=audit&tag=RMC&page=2')
     await screen.findByText('Invoice 1')
 
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await user.click(screen.getByRole('button', { name: 'Clear Filters' }))
 
     await waitFor(() => expect(requests.at(-1)).toMatchObject({ search: { value: '' }, tags: [], start: 0 }))
     expect(searchBox().value).toBe('')
@@ -200,7 +200,7 @@ describe('SearchPage', () => {
 
     expect(await screen.findByText('No documents match your filters')).toBeTruthy()
     // Both the form and the empty state offer "Clear filters"; the empty-state one is inside the results card.
-    const buttons = screen.getAllByRole('button', { name: 'Clear filters' })
+    const buttons = screen.getAllByRole('button', { name: 'Clear Filters' })
     expect(buttons).toHaveLength(2)
     await user.click(buttons[1]!)
     await screen.findByText('Invoice 1')
@@ -264,6 +264,93 @@ describe('SearchPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear selection (3)' }))
     expect(screen.queryByRole('button', { name: /Clear selection/ })).toBeNull()
+  })
+
+  it('sends the "Uploaded by" filter in the existing uploaded_by field and keeps it in the URL', async () => {
+    const user = userEvent.setup()
+    const requests = install(() => ({ data: makeRows(1), recordsFiltered: 1 }))
+    renderPage()
+    await screen.findByText('Invoice 1')
+
+    expect(screen.queryByLabelText('Uploaded by')).toBeNull() // "More Filters" starts closed
+    await user.click(screen.getByRole('button', { name: /More Filters/ }))
+    await user.type(screen.getByLabelText('Uploaded by'), 'mock-user')
+    await user.click(screen.getByRole('button', { name: 'Search Documents' }))
+
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ uploaded_by: 'mock-user', start: 0 }))
+    expect(screen.getByTestId('location').textContent).toBe('?by=mock-user')
+  })
+
+  it('opens "More Filters" by itself when the URL already carries one', async () => {
+    install(() => ({ data: makeRows(1), recordsFiltered: 1 }))
+    renderPage('/search?by=mock-user')
+    expect((await screen.findByLabelText('Uploaded by')) as HTMLInputElement).toHaveProperty('value', 'mock-user')
+  })
+
+  it('shows insights counted from the loaded rows and says so', async () => {
+    install(() => ({
+      data: [
+        { ...makeRows(1)[0], tags: [{ tag_name: 'RMC' }, { tag_name: 'Q1' }], document_date: '11-02-2026' },
+        { ...makeRows(1, 1)[0], major_head: 'Personal', minor_head: 'John', tags: [{ tag_name: 'RMC' }] },
+      ],
+      recordsFiltered: 40,
+    }))
+    renderPage()
+    await screen.findByText('Invoice 1')
+
+    const region = screen.getByRole('region', { name: 'AI Insights' })
+    const figure = (label: string) => within(region).getByText(label).parentElement?.querySelector('dd')?.textContent
+    expect(figure('Documents')).toBe('40') // the server's own match count
+    expect(figure('Categories')).toBe('2')
+    expect(figure('Unique Tags')).toBe('2')
+    expect(figure('Latest Document')).toBe('11 Feb 2026')
+    expect(within(region).getByTestId('insights-note').textContent).toMatch(/on this page, not all 40 matches/)
+    expect(within(region).getByTestId('insights-note').textContent).toMatch(/reports no analytics/)
+  })
+
+  it('shows no invented figures when the search fails', async () => {
+    install(() => ({ status: false, message: 'nope' }))
+    renderPage()
+    await findErrorAlert()
+    const region = screen.getByRole('region', { name: 'AI Insights' })
+    expect(within(region).getAllByText('—').length).toBeGreaterThanOrEqual(4)
+    expect(within(region).getByTestId('insights-note').textContent).toMatch(/No results to summarise/)
+  })
+
+  it('saves the current filters under a name and applies them again later', async () => {
+    const user = userEvent.setup()
+    const requests = install(() => ({ data: makeRows(1), recordsFiltered: 1 }))
+    renderPage()
+    await screen.findByText('Invoice 1')
+
+    await user.type(screen.getByLabelText('Search (Keyword)'), 'audit')
+    await user.click(screen.getByRole('button', { name: 'Save Filter' }))
+    await user.type(await screen.findByLabelText('Name this filter'), 'Audit docs')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await user.click(screen.getByRole('button', { name: 'Clear Filters' }))
+    await waitFor(() => expect(searchBox().value).toBe(''))
+
+    await user.click(screen.getByRole('button', { name: /Saved Filters/ }))
+    await user.click(await screen.findByRole('menuitem', { name: /^Audit docs/ }))
+
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ search: { value: 'audit' }, start: 0 }))
+    expect(screen.getByTestId('location').textContent).toBe('?q=audit')
+    expect(JSON.parse(localStorage.getItem('dms.savedFilters.v1:9000000000') ?? '[]')).toHaveLength(1)
+  })
+
+  it('will not save an empty set of filters', async () => {
+    const user = userEvent.setup()
+    install(() => ({ data: makeRows(1), recordsFiltered: 1 }))
+    renderPage()
+    await screen.findByText('Invoice 1')
+
+    await user.click(screen.getByRole('button', { name: 'Save Filter' }))
+    await user.type(await screen.findByLabelText('Name this filter'), 'Nothing')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect((await screen.findByText('Set at least one filter before saving.')).getAttribute('role')).toBe('alert')
+    expect(localStorage.getItem('dms.savedFilters.v1:9000000000')).toBeNull()
   })
 
   it('drops the selection when the page changes', async () => {

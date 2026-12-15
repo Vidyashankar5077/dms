@@ -1,11 +1,80 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { Readable } from 'node:stream'
 import { fileURLToPath, URL } from 'node:url'
+import { loadEnv, type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+
+/**
+ * Serves `api/nl-search.ts` under `vite dev`, the way Vercel does in production, so AI search can be
+ * tried locally.
+ *
+ * The Groq key is read here, in the Node process of the dev server, from `.env.local` / `.env`
+ * (`GROQ_API_KEY`, deliberately NOT a `VITE_` variable). Vite only exposes `VITE_` variables to the browser, so the
+ * key never reaches the client bundle. Only the two GROQ_ settings are passed on; the handler stays the
+ * one that ships to production (same validation, same-origin check, rate limit).
+ */
+/** The two exports of `api/nl-search.ts` this plugin uses (typed here: the node tsconfig cannot import the .ts file). */
+interface NlSearchModule {
+  status: (deps: { env: Record<string, string | undefined> }) => Response
+  handle: (
+    request: Request,
+    deps: { fetch: typeof fetch; env: Record<string, string | undefined> },
+  ) => Promise<Response>
+}
+
+function nlSearchDevApi(): Plugin {
+  let groq: Record<string, string> = {}
+  return {
+    name: 'dms-nl-search-dev-api',
+    apply: 'serve',
+    configResolved(config) {
+      const all = loadEnv(config.mode, config.envDir || config.root, '')
+      groq = Object.fromEntries(
+        (['GROQ_API_KEY', 'GROQ_MODEL'] as const).flatMap((name) => (all[name] ? [[name, all[name]]] : [])),
+      )
+    },
+    configureServer(server) {
+      server.middlewares.use('/api/nl-search', async (req, res) => {
+        try {
+          const mod = (await server.ssrLoadModule('/api/nl-search.ts')) as NlSearchModule
+          let response: Response
+          if (req.method === 'GET') {
+            response = mod.status({ env: groq })
+          } else if (req.method === 'POST') {
+            const headers = new Headers()
+            for (const [name, value] of Object.entries(req.headers)) {
+              if (typeof value === 'string') headers.set(name, value)
+            }
+            const body = await new Response(Readable.toWeb(req) as ReadableStream).text()
+            const request = new Request(`http://${req.headers.host ?? 'localhost'}/api/nl-search`, {
+              method: 'POST',
+              headers,
+              body,
+            })
+            response = await mod.handle(request, { fetch: globalThis.fetch.bind(globalThis), env: groq })
+          } else {
+            response = new Response(JSON.stringify({ error: 'method-not-allowed' }), {
+              status: 405,
+              headers: { 'content-type': 'application/json' },
+            })
+          }
+          res.statusCode = response.status
+          response.headers.forEach((value, name) => res.setHeader(name, value))
+          res.end(await response.text())
+        } catch {
+          res.statusCode = 500
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ error: 'dev-api-failed' }))
+        }
+      })
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), nlSearchDevApi()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

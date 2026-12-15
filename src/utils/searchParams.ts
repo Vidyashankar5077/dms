@@ -23,6 +23,7 @@ export const EMPTY_FILTERS: SearchFormValues = {
   majorHead: '',
   minorHead: '',
   tags: [],
+  uploadedBy: '',
   fromDate: undefined,
   toDate: undefined,
 }
@@ -73,6 +74,7 @@ export function parseSearchParams(params: URLSearchParams): SearchState {
       majorHead,
       minorHead,
       tags,
+      uploadedBy: (params.get('by') ?? '').trim().slice(0, 100),
       fromDate,
       toDate,
     },
@@ -89,6 +91,7 @@ export function serializeSearchState(state: SearchState): URLSearchParams {
   if (filters.majorHead) params.set('major', filters.majorHead)
   if (filters.majorHead && filters.minorHead) params.set('minor', filters.minorHead)
   for (const tag of filters.tags) params.append('tag', tag)
+  if (filters.uploadedBy.trim()) params.set('by', filters.uploadedBy.trim())
   if (filters.fromDate) params.set('from', toUrlDate(filters.fromDate))
   if (filters.toDate) params.set('to', toUrlDate(filters.toDate))
   if (pageSize !== DEFAULT_PAGE_SIZE) params.set('size', String(pageSize))
@@ -103,6 +106,7 @@ export function hasActiveFilters(filters: SearchFormValues): boolean {
     filters.majorHead !== '' ||
     filters.minorHead !== '' ||
     filters.tags.length > 0 ||
+    filters.uploadedBy.trim() !== '' ||
     filters.fromDate !== undefined ||
     filters.toDate !== undefined
   )

@@ -24,7 +24,8 @@ export function buildSearchRequest(
     from_date: filters.fromDate ? formatApiDate(filters.fromDate) : '',
     to_date: filters.toDate ? formatApiDate(filters.toDate) : '',
     tags: filters.tags.map((tag) => ({ tag_name: tag })),
-    uploaded_by: '',
+    // Empty unless the user typed an uploader in "More filters"; the key itself is the existing one.
+    uploaded_by: filters.uploadedBy.trim(),
     start: pageToStart(page, pageSize),
     length: pageSize,
     filterId: '',

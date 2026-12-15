@@ -122,7 +122,7 @@ describe('files without a file location (the current API reality)', () => {
     await screen.findByText('Invoice 1')
 
     await user.click(screen.getByRole('checkbox', { name: 'Select row 1' }))
-    await user.click(button(/Download 1 as ZIP/))
+    await user.click(button(/Download Selected/))
 
     expect(await screen.findByText('No ZIP was created')).toBeTruthy()
     expect(screen.getByRole('alert', { name: '' }).textContent).toContain('None of these documents has a file')
@@ -205,7 +205,7 @@ describe('demo files (labelled stand-ins)', () => {
     fakeJob()
     await user.click(screen.getByRole('checkbox', { name: 'Select row 2' }))
     await user.click(screen.getByRole('checkbox', { name: 'Select row 4' }))
-    await user.click(button(/Download 2 as ZIP/))
+    await user.click(button(/Download Selected/))
 
     await screen.findByText('ZIP ready')
     const inputs = vi.mocked(startZipJob).mock.calls[0]?.[0] as ZipInput[]
@@ -218,7 +218,7 @@ describe('demo files (labelled stand-ins)', () => {
   it('zips ALL matching results, not just the visible page', async () => {
     const { user, requests } = await withDemo(25)
     fakeJob()
-    await user.click(button(/Download all as ZIP/))
+    await user.click(button(/Download All/))
 
     await screen.findByText('ZIP ready')
     const inputs = vi.mocked(startZipJob).mock.calls[0]?.[0] as ZipInput[]
@@ -232,7 +232,7 @@ describe('demo files (labelled stand-ins)', () => {
     fakeJob({ added: 1, failed: [{ name: 'Demo Invoice 4', reason: 'The file was not found on the server (it may have been removed).' }] })
     await user.click(screen.getByRole('checkbox', { name: 'Select row 2' }))
     await user.click(screen.getByRole('checkbox', { name: 'Select row 4' }))
-    await user.click(button(/Download 2 as ZIP/))
+    await user.click(button(/Download Selected/))
 
     expect(await screen.findByText('ZIP ready')).toBeTruthy()
     expect(screen.getByText('Demo Invoice 4')).toBeTruthy()
@@ -247,7 +247,7 @@ describe('demo files (labelled stand-ins)', () => {
       cancel,
     }))
     await user.click(screen.getByRole('checkbox', { name: 'Select row 2' }))
-    await user.click(button(/Download 1 as ZIP/))
+    await user.click(button(/Download Selected/))
 
     await user.click(await screen.findByRole('button', { name: 'Cancel' }))
     expect(cancel).toHaveBeenCalled()
@@ -258,7 +258,7 @@ describe('demo files (labelled stand-ins)', () => {
   it('asks before starting a very large ZIP', async () => {
     const { user, requests } = await withDemo(450)
     fakeJob()
-    await user.click(button(/Download all as ZIP/))
+    await user.click(button(/Download All/))
 
     expect(await screen.findByText('Download 450 files as one ZIP?')).toBeTruthy()
     expect(startZipJob).not.toHaveBeenCalled()

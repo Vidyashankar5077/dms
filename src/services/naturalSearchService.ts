@@ -5,6 +5,7 @@ import { describeFilters, parseNaturalQuery, NL_MAX_LENGTH, type Interpretation 
 import { nlSearchRequestSchema, nlSearchResponseSchema } from '@/schemas/naturalQuery'
 import { EMPTY_FILTERS } from '@/utils/searchParams'
 import { format } from 'date-fns'
+import { z } from 'zod'
 import { fromUrlDate } from '@/utils/date'
 import { getStoredToken } from './sessionPersistence'
 
@@ -96,6 +97,33 @@ export async function interpretWithAi(text: string, now: Date, signal?: AbortSig
   return { filters, understood: describeFilters(filters), notes, source: 'ai' }
 }
 
+export type AiAvailability = { available: true } | { available: false; reason: AiFailure }
+
+const availabilityBodySchema = z.object({ available: z.boolean() })
+
+/**
+ * Asks the server function whether AI mode can work at all (is a Groq key configured there). Only a
+ * boolean comes back. This is what the badge on the AI Search panel reports, so it never claims
+ * "available" for a deployment that has no key.
+ */
+export async function checkAiAvailability(signal?: AbortSignal): Promise<AiAvailability> {
+  if (!env.nlSearchLlmEnabled) return { available: false, reason: 'not-configured' }
+  let response: Response
+  try {
+    response = await fetch(NL_SEARCH_ENDPOINT, { method: 'GET', signal: signal ?? AbortSignal.timeout(AI_TIMEOUT_MS) })
+  } catch {
+    return { available: false, reason: 'unavailable' }
+  }
+  // Without the function (e.g. a static host) the SPA fallback answers 404/405 or with HTML.
+  if (!response.ok) return { available: false, reason: 'unavailable' }
+  try {
+    const body = availabilityBodySchema.parse(await response.json())
+    return body.available ? { available: true } : { available: false, reason: 'not-configured' }
+  } catch {
+    return { available: false, reason: 'unavailable' }
+  }
+}
+
 export interface InterpretOptions {
   /** Try the AI function first (only when the deployment offers it). */
   useAi?: boolean
@@ -122,7 +150,11 @@ export async function interpretQuery(text: string, options: InterpretOptions = {
       if (options.signal?.aborted) throw error
       const local = await parseNaturalQuery(text, now)
       const kind = error instanceof AiSearchError ? error.kind : 'failed'
-      return { ...local, notes: [`AI mode was skipped because ${REASON[kind]}; the built-in parser was used instead.`, ...local.notes] }
+      return {
+        ...local,
+        aiUnavailableReason: REASON[kind],
+        notes: [`AI mode was skipped because ${REASON[kind]}; the built-in parser was used instead.`, ...local.notes],
+      }
     }
   }
   return parseNaturalQuery(text, now)

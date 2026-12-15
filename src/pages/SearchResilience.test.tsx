@@ -106,7 +106,7 @@ describe('SearchPage with 1,000+ results', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'Select all rows on this page' }))
     expect(screen.getByRole('button', { name: 'Clear selection (1000)' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Download 1000 as ZIP/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Download Selected/ })).toBeTruthy()
   })
 
   it('moves to the second page of a 1,000-row page size with the right offset', async () => {

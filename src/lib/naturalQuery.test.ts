@@ -265,7 +265,7 @@ describe('parseNaturalQuery: robustness', () => {
 
 describe('describeFilters', () => {
   it('labels a Personal minor head as a name and a Professional one as a department', () => {
-    const base = { query: '', tags: [], fromDate: undefined, toDate: undefined }
+    const base = { query: '', tags: [], uploadedBy: '', fromDate: undefined, toDate: undefined }
     expect(describeFilters({ ...base, majorHead: 'Personal', minorHead: 'John' })[1]?.label).toBe('Name: John')
     expect(describeFilters({ ...base, majorHead: 'Professional', minorHead: 'HR' })[1]?.label).toBe('Department: HR')
   })

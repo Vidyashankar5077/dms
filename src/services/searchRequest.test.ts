@@ -26,6 +26,7 @@ describe('buildSearchRequest', () => {
         majorHead: 'Professional',
         minorHead: 'Accounts',
         tags: ['RMC', 'Q1'],
+        uploadedBy: '',
         fromDate: new Date(2024, 0, 5),
         toDate: new Date(2024, 11, 31),
       },
@@ -38,8 +39,14 @@ describe('buildSearchRequest', () => {
       from_date: '05-01-2024',
       to_date: '31-12-2024',
       tags: [{ tag_name: 'RMC' }, { tag_name: 'Q1' }],
+      uploaded_by: '',
       search: { value: 'invoice' },
     })
+  })
+
+  it('sends the uploader in the existing uploaded_by field, trimmed, and leaves it empty otherwise', () => {
+    expect(buildSearchRequest({ ...EMPTY_FILTERS, uploadedBy: '  mock-user ' }, 1, 10).uploaded_by).toBe('mock-user')
+    expect(buildSearchRequest(EMPTY_FILTERS, 1, 10).uploaded_by).toBe('')
   })
 
   it('uses start as a row offset, not a page number', () => {

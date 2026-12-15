@@ -1,21 +1,29 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Download, Eye, FileText, Loader2 } from 'lucide-react'
+import { Download, Eye, FileSearch, Loader2, MoreHorizontal } from 'lucide-react'
 import { memo, useEffect, useRef } from 'react'
 import type { DocumentRecord } from '@/adapters/searchAdapters'
 import { RowCheckbox } from '@/components/common'
+import { FileTypeBadge } from '@/components/documents/FileTypeBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { VIRTUALIZE_ABOVE } from '@/constants/search'
 import { cn } from '@/lib/utils'
 import { formatDocumentDate } from '@/utils/date'
+import { fileKindFromName } from '@/utils/fileKind'
 
 /**
  * Fixed row height. Rows never wrap (text truncates and the row clips), which is
  * what lets the list be windowed without measuring every row: position =
- * index × height, exactly. Keep it in sync with the `h-16` class below
- * (Tailwind spacing 16 = 4rem = 64px).
+ * index × height, exactly. Keep it in sync with the `h-14` class below
+ * (Tailwind spacing 14 = 3.5rem = 56px).
  */
-export const ROW_HEIGHT_PX = 64
+export const ROW_HEIGHT_PX = 56
 
 /** Rows rendered beyond the visible ones, so scrolling and Tab never meet a gap. */
 const OVERSCAN_ROWS = 8
@@ -23,18 +31,20 @@ const OVERSCAN_ROWS = 8
 /** Height assumed before the scroll area has been measured (first paint, tests). */
 const INITIAL_VIEWPORT_PX = 640
 
-const VISIBLE_TAGS = 3
+const VISIBLE_TAGS = 2
 const NO_FILE_HINT = 'No file location is available for this document'
 
 /**
  * One grid template per breakpoint, shared by the header and every row so the
  * columns line up. Columns appear only where they fit: category and date from
- * `md`, tags from `xl` and the uploader from `2xl` (the sidebar takes 16rem at
- * `lg`). The uploader column exists only when some row has one.
+ * `md`, tags (and the uploader) from `xl` (the sidebar takes 15rem at `lg`).
+ * The uploader column exists only when some row has one.
  */
+// Two complete strings (not one overriding the other): Tailwind does not order same-variant utilities by position.
 const GRID_BASE =
-  'grid grid-cols-[2.5rem_minmax(0,1fr)_5.5rem] md:grid-cols-[2.5rem_minmax(0,1fr)_12rem_7rem_5.5rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_12rem_7rem_15rem_5.5rem]'
-const GRID_WITH_UPLOADER = `${GRID_BASE} 2xl:grid-cols-[2.5rem_minmax(0,1fr)_12rem_7rem_15rem_9rem_5.5rem]`
+  'grid grid-cols-[2.5rem_minmax(0,1fr)_6.5rem] md:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_6.5rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_12rem_6.5rem]'
+const GRID_WITH_UPLOADER =
+  'grid grid-cols-[2.5rem_minmax(0,1fr)_6.5rem] md:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_6.5rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_12rem_7rem_6.5rem]'
 
 interface DocumentResultsTableProps {
   rows: readonly DocumentRecord[]
@@ -137,10 +147,17 @@ export function DocumentResultsTable({
       aria-label="Search results"
       aria-rowcount={rows.length + 1}
       aria-busy={stale}
-      className={cn('text-[13px] transition-opacity', stale && 'opacity-60')}
+      className={cn('min-w-[22rem] text-[13px] transition-opacity', stale && 'opacity-60')}
     >
       <div role="rowgroup" className={cn(virtualized && 'sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]')}>
-        <div role="row" aria-rowindex={1} className={cn(grid, 'h-9 items-center gap-x-2 border-b bg-muted/50 px-2 text-xs font-medium text-muted-foreground')}>
+        <div
+          role="row"
+          aria-rowindex={1}
+          className={cn(
+            grid,
+            'h-10 items-center gap-x-2 border-y bg-slate-50 px-2 text-xs font-semibold text-muted-foreground',
+          )}
+        >
           <div role="columnheader" className="pl-2">
             <RowCheckbox
               label="Select all rows on this page"
@@ -149,7 +166,7 @@ export function DocumentResultsTable({
               onCheckedChange={onToggleAll}
             />
           </div>
-          <div role="columnheader">Document</div>
+          <div role="columnheader">Document Name</div>
           <div role="columnheader" className="hidden md:block">
             Category
           </div>
@@ -160,12 +177,12 @@ export function DocumentResultsTable({
             Tags
           </div>
           {showUploader ? (
-            <div role="columnheader" className="hidden 2xl:block">
-              Uploaded by
+            <div role="columnheader" className="hidden xl:block">
+              Uploaded By
             </div>
           ) : null}
-          <div role="columnheader" className="pr-2 text-right">
-            <span className="sr-only">Actions</span>
+          <div role="columnheader" className="pr-2 text-center">
+            Actions
           </div>
         </div>
       </div>
@@ -186,7 +203,10 @@ export function DocumentResultsTable({
     </div>
   )
 
-  if (!virtualized) return table
+  if (!virtualized) {
+    // A narrow screen scrolls the table sideways rather than squashing it.
+    return <div className="overflow-x-auto">{table}</div>
+  }
 
   return (
     // The scroll area is focusable so keyboard users can scroll it with the arrow keys / PageUp / PageDown.
@@ -241,6 +261,8 @@ const DocumentRow = memo(function DocumentRow({
   const category = [row.majorHead, row.minorHead].filter(Boolean).join(' › ')
   const date = row.documentDate ? formatDocumentDate(row.documentDate) : undefined
   const pending = row.pending === true
+  // Only an extension can say what a file is; with neither a name nor a URL the kind stays unknown.
+  const kind = fileKindFromName(row.fileName) ?? fileKindFromName(row.fileUrl)
   // Built here from a number (not passed as an object) so a row whose offset did not change stays memoised.
   const style = offsetPx === undefined ? undefined : { position: 'absolute' as const, top: 0, left: 0, width: '100%', transform: `translateY(${offsetPx}px)` }
 
@@ -253,7 +275,7 @@ const DocumentRow = memo(function DocumentRow({
       style={style}
       className={cn(
         grid,
-        'h-16 items-center gap-x-2 overflow-hidden border-b px-2 transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted',
+        'h-14 items-center gap-x-2 overflow-hidden border-b px-2 transition-colors hover:bg-indigo-50/40 data-[state=selected]:bg-indigo-50/70',
         pending && 'bg-accent/40',
       )}
     >
@@ -268,9 +290,7 @@ const DocumentRow = memo(function DocumentRow({
 
       <div role="cell" className="min-w-0">
         <div className="flex items-center gap-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-            <FileText className="size-3.5" aria-hidden="true" />
-          </span>
+          <FileTypeBadge kind={kind} />
           <div className="min-w-0">
             <p className="flex items-center gap-2 font-medium">
               {onOpen && !pending ? (
@@ -307,13 +327,7 @@ const DocumentRow = memo(function DocumentRow({
       </div>
 
       <div role="cell" className="hidden min-w-0 md:block">
-        {category ? (
-          <span className="block truncate" title={category}>
-            {category}
-          </span>
-        ) : (
-          <Empty />
-        )}
+        {category ? <CategoryPill major={row.majorHead} text={category} /> : <Empty />}
       </div>
       <div role="cell" className="hidden whitespace-nowrap md:block">
         {date ?? <Empty />}
@@ -322,12 +336,12 @@ const DocumentRow = memo(function DocumentRow({
         <TagList tags={row.tags} />
       </div>
       {showUploader ? (
-        <div role="cell" className="hidden min-w-0 truncate 2xl:block">
+        <div role="cell" className="hidden min-w-0 truncate xl:block" title={row.uploadedBy}>
           {row.uploadedBy ?? <Empty />}
         </div>
       ) : null}
-      <div role="cell" className="pr-2">
-        <div className="flex justify-end gap-1">
+      <div role="cell" className="pr-1">
+        <div className="flex justify-end gap-0.5">
           <Button
             variant="ghost"
             size="icon-sm"
@@ -348,6 +362,29 @@ const DocumentRow = memo(function DocumentRow({
           >
             {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${title}`} disabled={pending}>
+                <MoreHorizontal aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {onOpen ? (
+                <DropdownMenuItem onSelect={() => onOpen(row.key)}>
+                  <FileSearch aria-hidden="true" />
+                  View details
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem disabled={!canOpen} onSelect={() => onPreview(row.key)}>
+                <Eye aria-hidden="true" />
+                Preview
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!canOpen || busy} onSelect={() => onDownload(row.key)}>
+                <Download aria-hidden="true" />
+                Download
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </div>
@@ -362,6 +399,23 @@ function Empty() {
   )
 }
 
+/** Category as a tinted pill: indigo for Professional, green for Personal, neutral for anything else. */
+function CategoryPill({ major, text }: { major: string | undefined; text: string }) {
+  return (
+    <span
+      title={text}
+      className={cn(
+        'inline-block max-w-full truncate rounded-md px-2 py-0.5 align-middle text-xs font-medium',
+        major === 'Professional' && 'bg-indigo-50 text-indigo-700',
+        major === 'Personal' && 'bg-emerald-50 text-emerald-700',
+        major !== 'Professional' && major !== 'Personal' && 'bg-muted text-foreground',
+      )}
+    >
+      {text}
+    </span>
+  )
+}
+
 function TagList({ tags }: { tags: readonly string[] }) {
   if (tags.length === 0) return <Empty />
   const shown = tags.slice(0, VISIBLE_TAGS)
@@ -370,7 +424,7 @@ function TagList({ tags }: { tags: readonly string[] }) {
     <ul className="flex flex-nowrap items-center gap-1 overflow-hidden" aria-label="Tags">
       {shown.map((tag) => (
         <li key={tag} className="min-w-0">
-          <Badge variant="secondary" className="max-w-28 truncate">
+          <Badge variant="secondary" className="max-w-24 truncate bg-slate-100 font-normal text-slate-700">
             {tag}
           </Badge>
         </li>

@@ -7,6 +7,8 @@ export const searchFormSchema = z
     majorHead: z.union([z.literal(''), z.enum(MAJOR_HEADS)]),
     minorHead: z.string(),
     tags: z.array(z.string().trim().min(1)),
+    /** Sent as the API's existing `uploaded_by` field. Empty = no filter (the payload is unchanged). */
+    uploadedBy: z.string().trim().max(100),
     fromDate: z.date().optional(),
     toDate: z.date().optional(),
   })

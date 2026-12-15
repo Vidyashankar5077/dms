@@ -23,6 +23,7 @@ describe('search URL state', () => {
         majorHead: 'Professional' as const,
         minorHead: 'Accounts',
         tags: ['RMC', 'Q1 2024'],
+        uploadedBy: 'mock-user',
         fromDate: new Date(2024, 0, 1),
         toDate: new Date(2024, 11, 31),
       },
@@ -31,7 +32,7 @@ describe('search URL state', () => {
     }
     const params = serializeSearchState(state)
     expect(params.toString()).toBe(
-      'q=invoice&major=Professional&minor=Accounts&tag=RMC&tag=Q1+2024&from=2024-01-01&to=2024-12-31&size=25&page=3',
+      'q=invoice&major=Professional&minor=Accounts&tag=RMC&tag=Q1+2024&by=mock-user&from=2024-01-01&to=2024-12-31&size=25&page=3',
     )
     expect(parse(params.toString())).toEqual(state)
   })

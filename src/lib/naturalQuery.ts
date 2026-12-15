@@ -32,6 +32,8 @@ export interface Interpretation {
   /** Caveats the user should know about (ambiguity, API limits). */
   notes: string[]
   source: 'local' | 'ai'
+  /** Set when AI mode was requested but could not be used: why, in words. The built-in parser answered. */
+  aiUnavailableReason?: string
 }
 
 /** Words that carry no filter meaning in a request such as "find HR files uploaded last week". */

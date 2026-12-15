@@ -32,9 +32,15 @@ export function fromUrlDate(value: string | null | undefined): Date | undefined 
  * obvious layouts are reformatted; anything else is shown exactly as received.
  */
 export function formatDocumentDate(raw: string): string {
+  const parsed = parseDocumentDate(raw)
+  return parsed ? format(parsed, 'dd MMM yyyy') : raw.trim()
+}
+
+/** The real calendar date of a response date, or `undefined` when it is in neither recognised layout. */
+export function parseDocumentDate(raw: string): Date | undefined {
   const text = raw.trim()
   let parsed: Date | undefined
   if (/^\d{2}-\d{2}-\d{4}$/.test(text)) parsed = parse(text, API_DATE_FORMAT, new Date(0))
   else if (/^\d{4}-\d{2}-\d{2}([T ]|$)/.test(text)) parsed = parseISO(text)
-  return parsed && isValid(parsed) ? format(parsed, 'dd MMM yyyy') : text
+  return parsed && isValid(parsed) ? parsed : undefined
 }

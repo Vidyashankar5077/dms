@@ -15,7 +15,7 @@ import { searchDocuments } from './searchService'
 
 export type CountScope = 'total' | 'personal' | 'professional' | 'month'
 
-const NO_FILTERS: SearchFormValues = { query: '', majorHead: '', minorHead: '', tags: [] }
+const NO_FILTERS: SearchFormValues = { query: '', majorHead: '', minorHead: '', tags: [], uploadedBy: '' }
 
 export function filtersForScope(scope: CountScope, now: Date): SearchFormValues {
   switch (scope) {

@@ -1,9 +1,9 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileSearch, ListChecks, Loader2, SearchX } from 'lucide-react'
+import { Download, FileSearch, FileText, Loader2, MoreVertical, RefreshCw, SearchX, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ApiErrorAlert, ConfirmDialog, EmptyState, IconTitle } from '@/components/common'
+import { ApiErrorAlert, ConfirmDialog, EmptyState } from '@/components/common'
 import { CachedResultsBanner } from '@/components/documents/CachedResultsBanner'
 import { DocumentPreviewDialog } from '@/components/documents/DocumentPreviewDialog'
 import { DocumentResultsTable } from '@/components/documents/DocumentResultsTable'
@@ -12,14 +12,19 @@ import { ResultsPagination } from '@/components/documents/ResultsPagination'
 import { ResultsSkeleton } from '@/components/documents/ResultsSkeleton'
 import { ZipProgressDialog } from '@/components/documents/ZipProgressDialog'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { env } from '@/config/env'
 import type { SearchQueryData } from '@/hooks/useDocumentSearch'
 import { useOpenDocument } from '@/hooks/useOpenDocument'
 import { useRowSelection } from '@/hooks/useRowSelection'
 import { useZipDownload, zipBaseName } from '@/hooks/useZipDownload'
 import { queryKeys } from '@/lib/queryKeys'
-import { CARD_HEADER_DIVIDED } from '@/lib/styles'
+import { PRIMARY_GRADIENT } from '@/lib/styles'
 import type { SearchRequest } from '@/schemas/api/search'
 import { FileAccessError } from '@/services/fileErrors'
 import { loadFile, saveBlob } from '@/services/fileService'
@@ -56,7 +61,7 @@ export function SearchResults({
   const [demoOn, setDemoOn] = useState(false)
   const [previewKey, setPreviewKey] = useState<string | null>(null)
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(() => new Set())
-  const [confirmZip, setConfirmZip] = useState(false)
+  const [confirmZip, setConfirmZip] = useState<ZipMode | null>(null)
   const zip = useZipDownload()
   const openDocument = useOpenDocument()
 
@@ -141,10 +146,12 @@ export function SearchResults({
 
   // --- ZIP ------------------------------------------------------------------
   const selectedCount = selected.size
-  const zipTargetCount = selectedCount > 0 ? selectedCount : (total ?? rows.length)
+  const allCount = total ?? rows.length
+  const zipTargetCount = (mode: ZipMode) => (mode === 'selected' ? selectedCount : allCount)
 
-  const runZip = () => {
-    if (selectedCount > 0) {
+  /** 'selected': the ticked rows of this page. 'all': every document matching the filters (fetched page by page). */
+  const runZip = (mode: ZipMode) => {
+    if (mode === 'selected') {
       const chosen = rows.filter((row) => selected.has(row.key))
       void zip.start({
         baseName: zipBaseName('selected-documents'),
@@ -159,40 +166,85 @@ export function SearchResults({
       })
     }
   }
-  const requestZip = () => (zipTargetCount > ZIP_CONFIRM_THRESHOLD ? setConfirmZip(true) : runZip())
+  const requestZip = (mode: ZipMode) => (zipTargetCount(mode) > ZIP_CONFIRM_THRESHOLD ? setConfirmZip(mode) : runZip(mode))
 
   return (
-    <Card className="mt-5" aria-busy={isFetching}>
-      <CardHeader className={CARD_HEADER_DIVIDED}>
-        <CardTitle className="flex items-center gap-2">
-          <IconTitle icon={ListChecks}>Results</IconTitle>
-          {isFetching && !isPending ? (
-            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Updating results" />
-          ) : null}
-        </CardTitle>
-        <CardDescription aria-live="polite">{describeCount(search, state, total)}</CardDescription>
-        <div className="col-start-2 row-span-2 row-start-1 flex items-center gap-2 self-start justify-self-end">
+    <section
+      aria-labelledby="results-title"
+      aria-busy={isFetching}
+      className="rounded-xl bg-card shadow-sm ring-1 ring-foreground/10"
+    >
+      <div className="flex flex-col gap-3 px-4 py-3.5 sm:px-5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex items-center gap-3.5">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
+            <FileText className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="results-title" className="flex items-center gap-2 text-base font-semibold tracking-tight">
+              Search Results
+              {isFetching && !isPending ? (
+                <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Updating results" />
+              ) : null}
+            </h2>
+            <p className="text-[13px] text-muted-foreground" aria-live="polite">
+              {describeCount(search, state, total)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
           {selectedCount > 0 ? (
-            <Button variant="ghost" size="sm" onClick={clear}>
-              Clear selection ({selectedCount})
-            </Button>
+            <span className="inline-flex h-7 items-center gap-1 rounded-full bg-indigo-100 pr-1 pl-3 text-xs font-medium text-indigo-700">
+              {selectedCount.toLocaleString()} selected
+              <button
+                type="button"
+                onClick={clear}
+                aria-label={`Clear selection (${selectedCount})`}
+                className="flex size-5 items-center justify-center rounded-full outline-none hover:bg-indigo-200 focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            </span>
           ) : null}
           <Button
             variant="outline"
-            onClick={requestZip}
-            disabled={zip.isRunning || rows.length === 0}
-            title={rows.length === 0 ? 'There is nothing to download' : undefined}
+            onClick={() => requestZip('selected')}
+            disabled={zip.isRunning || selectedCount === 0}
+            title={selectedCount === 0 ? 'Tick one or more rows first' : undefined}
           >
             <Download aria-hidden="true" />
-            <span className="hidden sm:inline">
-              {selectedCount > 0 ? `Download ${selectedCount} as ZIP` : 'Download all as ZIP'}
-            </span>
-            <span className="sm:hidden">ZIP</span>
+            Download Selected (ZIP)
           </Button>
+          <Button
+            className={PRIMARY_GRADIENT}
+            onClick={() => requestZip('all')}
+            disabled={zip.isRunning || rows.length === 0}
+            title={rows.length === 0 ? 'There is nothing to download' : 'Every document matching the filters'}
+          >
+            <Download aria-hidden="true" />
+            Download All (ZIP)
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="More result actions">
+                <MoreVertical aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => void refetch()}>
+                <RefreshCw aria-hidden="true" />
+                Refresh results
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={selectedCount === 0} onSelect={clear}>
+                <X aria-hidden="true" />
+                Clear selection
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-      </CardHeader>
+      </div>
 
-      <CardContent className="px-0">
+      <div>
         {data && rows.length > 0 ? (
           <FileAccessBanner
             withoutFile={withoutRealFile}
@@ -247,10 +299,9 @@ export function SearchResults({
               onPageChange={onPageChange}
               onPageSizeChange={onPageSizeChange}
             />
-            {import.meta.env.DEV ? <DevResponseNotice data={data} /> : null}
           </>
         ) : null}
-      </CardContent>
+      </div>
 
       <DocumentPreviewDialog
         row={previewRow}
@@ -264,18 +315,20 @@ export function SearchResults({
       />
 
       <ConfirmDialog
-        open={confirmZip}
-        onOpenChange={setConfirmZip}
-        title={`Download ${zipTargetCount.toLocaleString()} files as one ZIP?`}
+        open={confirmZip !== null}
+        onOpenChange={(open) => !open && setConfirmZip(null)}
+        title={`Download ${zipTargetCount(confirmZip ?? 'all').toLocaleString()} files as one ZIP?`}
         description="Every file is downloaded and compressed in the background. This can take a while and uses memory; you can cancel at any time."
         confirmLabel="Create ZIP"
-        onConfirm={runZip}
+        onConfirm={() => confirmZip && runZip(confirmZip)}
       />
 
       <ZipProgressDialog state={zip.state} onCancel={zip.cancel} onClose={zip.dismiss} />
-    </Card>
+    </section>
   )
 }
+
+type ZipMode = 'selected' | 'all'
 
 function describeCount(
   search: UseQueryResult<SearchQueryData>,
@@ -321,7 +374,7 @@ function EmptyResults({
         description="Try a different search term, remove a tag, or widen the date range."
         action={
           <Button variant="outline" onClick={onClearFilters}>
-            Clear filters
+            Clear Filters
           </Button>
         }
       />
@@ -333,24 +386,5 @@ function EmptyResults({
       title="No documents yet"
       description="Documents you upload will be listed here."
     />
-  )
-}
-
-/**
- * Development aid only: what the (unverified) response contained that the
- * adapter does not map, as keys and types, never values. Paste this to
- * finish the adapter.
- */
-function DevResponseNotice({ data }: { data: SearchQueryData }) {
-  if (!data.sampleShape) return null
-  return (
-    <details className="mx-6 mt-4 rounded-md border border-dashed p-3 text-xs text-muted-foreground">
-      <summary className="cursor-pointer font-medium">
-        Developer: response structure ({data.unmappedKeys.length} unmapped field
-        {data.unmappedKeys.length === 1 ? '' : 's'})
-      </summary>
-      <p className="mt-2">Not shown in the table: {data.unmappedKeys.join(', ') || 'none'}</p>
-      <pre className="mt-2 max-h-56 overflow-auto rounded bg-muted p-2 text-foreground">{data.sampleShape}</pre>
-    </details>
   )
 }

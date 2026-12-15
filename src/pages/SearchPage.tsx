@@ -1,8 +1,9 @@
 import { Search } from 'lucide-react'
 import { useRef } from 'react'
-import { PageHeader } from '@/components/common'
+import { PageHeader, SearchIllustration } from '@/components/common'
 import { NaturalLanguageSearch } from '@/components/search/NaturalLanguageSearch'
 import { SearchFilters } from '@/components/search/SearchFilters'
+import { SearchInsights } from '@/components/search/SearchInsights'
 import { SearchResults } from '@/components/search/SearchResults'
 import { useDocumentSearch } from '@/hooks/useDocumentSearch'
 import { useSearchState } from '@/hooks/useSearchState'
@@ -28,12 +29,18 @@ export default function SearchPage() {
     resultsRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
   }
 
+  const rows = search.data?.rows ?? []
+  const total = search.data?.total
+  // More matches than rows on screen: another page exists, or a full page came back with no total to say otherwise.
+  const mayHaveMore = total === undefined ? rows.length >= state.pageSize : total > rows.length
+
   return (
-    <>
+    <div className="space-y-5">
       <PageHeader
         icon={Search}
         title="Search Documents"
-        description="Find documents by category, tags and date, then preview or download them as individual files or a ZIP."
+        description="Find, preview and download your documents using advanced filters or AI-powered search."
+        illustration={<SearchIllustration className="-my-2 h-24 w-auto lg:h-28" />}
       />
 
       <NaturalLanguageSearch onApply={handleSearch} />
@@ -54,6 +61,14 @@ export default function SearchPage() {
           onClearFilters={clear}
         />
       </div>
-    </>
+
+      <SearchInsights
+        rows={rows}
+        total={total}
+        mayHaveMore={mayHaveMore}
+        loading={search.isPending}
+        failed={search.isError && !search.data}
+      />
+    </div>
   )
 }
