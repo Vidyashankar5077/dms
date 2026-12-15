@@ -19,6 +19,8 @@ interface ImportMetaEnv {
   readonly VITE_FILE_BASE_URL?: string
   /** Optional: dot path to the token in the validateOTP success body (e.g. data.token). */
   readonly VITE_VALIDATE_OTP_TOKEN_PATH?: string
+  /** Optional: "true" offers the AI mode of natural-language search (needs the /api/nl-search function). */
+  readonly VITE_NL_SEARCH_LLM?: string
   /** Optional: "false" hides the demo-files option (default "true"). */
   readonly VITE_DEMO_FILES?: string
 }

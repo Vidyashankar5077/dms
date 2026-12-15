@@ -62,6 +62,11 @@ const envSchema = z.object({
   VITE_SEARCH_FILE_URL_KEY: optional(rowFieldName),
   /** Origin that relative file URLs are resolved against, if the API returns relative ones. */
   VITE_FILE_BASE_URL: optional(z.url({ error: 'VITE_FILE_BASE_URL must be a valid absolute URL.' })),
+  /**
+   * Offer an optional "Use AI" mode for natural-language search. It calls the same-origin Vercel
+   * Function `/api/nl-search`, which holds the Groq key server-side. Off by default.
+   */
+  VITE_NL_SEARCH_LLM: z.enum(['true', 'false']).default('false'),
   /** Show the clearly labelled demo-files option when rows have no usable file URL (default on). */
   VITE_DEMO_FILES: z.enum(['true', 'false']).default('true'),
 })
@@ -91,5 +96,6 @@ export const env = {
     fileUrl: parsed.data.VITE_SEARCH_FILE_URL_KEY,
   },
   fileBaseUrl: parsed.data.VITE_FILE_BASE_URL,
+  nlSearchLlmEnabled: parsed.data.VITE_NL_SEARCH_LLM === 'true',
   demoFilesEnabled: parsed.data.VITE_DEMO_FILES === 'true',
 } as const

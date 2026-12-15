@@ -38,3 +38,6 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# OCR engine files, copied from node_modules by scripts/copy-ocr-assets.mjs
+/public/ocr

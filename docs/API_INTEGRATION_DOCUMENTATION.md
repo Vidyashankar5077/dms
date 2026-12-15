@@ -553,3 +553,24 @@ It is a development tool, is not part of the build, and proves nothing about the
 header, the real `saveDocumentEntry` and `documentTags` success bodies, and the maximum accepted `length`.
 
 **Assumptions added in Phase 6 (A-28 to A-30)** are listed in §5.
+
+## 16. Phase 8 (optional AI features) status
+
+No new Allsoft endpoint is used. Natural-language search produces the same `SearchFormValues` as the
+form and goes through the unchanged `/searchDocumentEntry` request; OCR is entirely client-side.
+
+**Same-origin function `POST /api/nl-search`** (ours, not Allsoft's; Vercel Function in `api/nl-search.ts`).
+Request: `{ query (1..300), today (YYYY-MM-DD), heads: { Personal: string[], Professional: string[] } }`
+with headers `content-type: application/json` and `token` (must be non-empty; it is not validated
+against Allsoft). Response 200: `{ filters: { majorHead|null, minorHead|null, tags[], fromDate|null,
+toDate|null, text|null } }`. Errors carry only a short code: 400 bad body, 401 no token, 403 other
+origin, 413 too large, 415 not JSON, 429 rate limited, 502 upstream failed, 503 `GROQ_API_KEY` not set.
+Upstream (Groq) text is never echoed. Request and response schemas are shared in
+`src/schemas/naturalQuery.ts`; the function itself imports nothing from `src/`.
+
+**Assumptions added**
+
+- **A-31.** The API filters by document date; "uploaded" in a sentence is mapped to the document date.
+- **A-32.** Whether several `tags` combine as AND or OR is unknown; the UI says so when a sentence has more than one.
+- **A-33.** The `token` header sent to `/api/nl-search` is only a "signed-in" signal for rate limiting; it is not verified.
+- **A-34.** Rate limiting is per function instance (in memory), so it limits abuse but is not a hard global quota.

@@ -34,10 +34,11 @@ runtime schema validation, and an offline cache.
 6. [Application features](#application-features)
 7. [API integration](#api-integration)
 8. [Architecture and project structure](#architecture-and-project-structure)
-9. [Testing](#testing)
-10. [Deployment (Vercel)](#deployment-vercel)
-11. [Security](#security)
-12. [Known backend API limitations](#known-backend-api-limitations)
+9. [AI bonus features](#ai-bonus-features)
+10. [Testing](#testing)
+11. [Deployment (Vercel)](#deployment-vercel)
+12. [Security](#security)
+13. [Known backend API limitations](#known-backend-api-limitations)
 
 ## Technology stack
 
@@ -52,6 +53,7 @@ runtime schema validation, and an offline cache.
 | Virtualisation | `@tanstack/react-virtual` |
 | ZIP | `fflate` inside a native Web Worker |
 | Offline cache | IndexedDB through `idb` |
+| AI bonus | chrono-node (dates), Tesseract.js + pdf.js (OCR, in the browser), optional Groq through a Vercel Function |
 | Tests | Vitest 5, Testing Library, jsdom, `fake-indexeddb` |
 | Lint | oxlint |
 
@@ -115,6 +117,14 @@ validated with Zod at start-up; a missing or malformed value stops the app with 
 | `VITE_MAX_UPLOAD_MB` | no | `10` | Client-side upload size cap (the server's limit is unknown) |
 | `VITE_MINOR_HEADS_PERSONAL` | no | John, Tom, Emily, Sophia, Michael | Names offered for *Personal* (comma-separated) |
 | `VITE_MINOR_HEADS_PROFESSIONAL` | no | Accounts, HR, IT, Finance, Legal, Operations | Departments offered for *Professional* |
+| `VITE_NL_SEARCH_LLM` | no | `false` | `true` shows an opt-in **Use AI to interpret** switch on the search page (needs the server function below) |
+
+**Server-side only (set in Vercel, never with a `VITE_` prefix):**
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `GROQ_API_KEY` | only for AI mode | Read by `api/nl-search.ts` on the server. Never bundled, never sent to the browser |
+| `GROQ_MODEL` | no (default `llama-3.3-70b-versatile`) | Override if Groq retires the default model |
 
 The API has no master-data endpoint, so the second dropdown (names/departments) is static,
 configurable sample data.
@@ -123,9 +133,10 @@ configurable sample data.
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Dev server against the API in `.env` |
+| `npm run dev` | Dev server against the API in `.env` (copies the OCR engine into `public/ocr` first) |
 | `npm run dev:mock` | Dev server against the local mock API (`.env.mock`) |
 | `npm run mock:api` | Start the local mock API |
+| `npm run copy:ocr` | Copy the OCR engine files from `node_modules` into `public/ocr` (runs automatically before `dev` and `build`) |
 | `npm run lint` | Lint with oxlint |
 | `npm test` | Run all unit/component tests once |
 | `npm run test:watch` | Tests in watch mode |
@@ -180,6 +191,9 @@ as ZIP** gathers every matching result (up to 5,000) or just the selected rows.
 | 6.4 | Runtime validation | Zod validates forms, request payloads and **every API response**. A response that does not match fails closed with an `unexpected-response` error showing only its structure (keys and types), never values |
 | 6.5 | Offline fallback | Every successful search page is saved to IndexedDB (`idb`). If a later search fails because the network is down or the request times out, the saved copy is shown with a banner and an *Offline* header pill, and it refreshes automatically when connectivity returns. Entries expire after 24 h, are versioned, scoped to the signed-in user, re-validated on read, capped at 30 and cleared on sign-out. Business, 5xx and malformed-response errors are **not** hidden by the cache. Uploads are not queued offline |
 
+**Optional AI features (PDF section 7).** Both are opt-in, both keep the user in control, and neither
+needs a key in the browser. Details in [AI bonus features](#ai-bonus-features).
+
 **Other.** Responsive layout (collapsible sidebar and drawer on mobile, tables collapse columns by
 breakpoint, no horizontal scrolling down to 320 px), keyboard and screen-reader support (labels,
 `aria-live` toasts, focus management in dialogs), loading/empty/error states throughout.
@@ -223,13 +237,76 @@ src/
   context/     auth provider
   config/      validated environment configuration
   constants/ lib/ utils/ demo/ types/ test/
-scripts/       mock-api.mjs (local mock API, development only)
+api/           nl-search.ts: Vercel Function for the optional Groq mode (server-side key)
+public/ocr/    OCR engine files copied from node_modules (git-ignored, generated)
+scripts/       mock-api.mjs (local mock API), copy-ocr-assets.mjs
 docs/          API integration documentation, compliance report, original plan
 ```
 
 Layering rules (enforced partly by `src/architecture.test.ts`): components never import Axios;
 only `services/` knows URLs and headers; only `adapters/` knows response shapes; `fflate` is only
-reachable from the worker.
+reachable from the worker; Tesseract.js, pdf.js and chrono-node are only ever loaded on demand; no LLM key or host appears in browser code.
+
+## AI bonus features
+
+### 7.1 Natural-language search
+
+An **Ask in plain words** box sits above the filters on `/search`. A sentence such as *"Find HR files
+uploaded last week"* becomes the same structured filters the form uses (category, name/department,
+tags, from/to date, free text), which are applied to the URL and run through the existing
+`/searchDocumentEntry` request. The page then shows **what was understood** as chips, so nothing is
+hidden.
+
+- **Built-in parser (default, no network).** Dates are parsed with **chrono-node**, loaded on demand
+  (day-first, so `05/01/2026` is 5 January). Ranges chrono does not model are handled explicitly:
+  *last week* is the previous Monday to Sunday, *past 3 months* and *last 10 days* are rolling windows,
+  *before/after* exclude the named day, *until/by/since* include it, a month or year alone means the
+  whole period. Departments and names are matched only against the known lists; `#tags` and
+  *"tagged x"* become tags; leftover meaningful words become a visible text search.
+- **Optional Groq mode.** With `VITE_NL_SEARCH_LLM=true` a **Use AI to interpret** switch (off by
+  default) appears. The sentence goes to the same-origin Vercel Function `api/nl-search.ts`, which
+  holds `GROQ_API_KEY` and calls Groq. The function requires JSON, same-origin requests and a session
+  token header, limits body size and rate (20 requests a minute per client on each instance), puts the
+  sentence only in the user message, and returns only validated filters. The browser validates the
+  answer again and drops anything that is not a known category/name or a real date. If the function is
+  missing, unconfigured, busy or returns nonsense, the built-in parser answers and a note says so.
+  **Documents, tags and file contents are never sent**: only the sentence, today's date and the list of
+  names/departments.
+- **Date caveat.** The API filters by *document date* only; it has no upload-date filter. "Uploaded
+  last week" is therefore matched against the document date, and the page says so.
+- **Multiple tags.** Whether the API matches *any* or *all* of several tags is unknown, so a note appears when a
+  sentence names more than one.
+
+**Enabling AI mode on Vercel:** add `GROQ_API_KEY` (and optionally `GROQ_MODEL`) under *Settings →
+Environment Variables*, add `VITE_NL_SEARCH_LLM=true`, redeploy. Never prefix the key with `VITE_`.
+`vite dev` does not run `api/`, so AI mode falls back to the built-in parser locally (use
+`vercel dev` to exercise the function).
+
+### 7.2 Auto-tagging with OCR
+
+On `/upload`, once a file is chosen, a **Suggested tags** panel offers **Suggest tags**. It is
+button-triggered rather than automatic because the first run downloads about 5 MB of recognition data.
+
+- **Images** are decoded, scaled to at most 3,000 px, flattened onto white and recognised by
+  **Tesseract.js** running in its own Web Worker.
+- **PDFs:** the embedded text layer is read first (instant, exact). A PDF with no text (a scan) has its
+  first 3 pages rendered to a canvas with **pdf.js** and recognised the same way.
+- **Everything runs in the browser.** The engine, WebAssembly core and English language data are served
+  from this site (`/ocr/…`, copied from `node_modules` by `scripts/copy-ocr-assets.mjs`; the folder is
+  git-ignored). No CDN, no third-party request, and the file never leaves the device. The production
+  CSP allows this with one addition, `'wasm-unsafe-eval'`, which permits WebAssembly but not `eval`.
+- **Suggestions** come from document-type wording (invoice, contract, payslip, …), frequent words and
+  heading words, ignoring stop-words, numbers and low-confidence recognition noise.
+- **You decide.** Each suggestion has **Add** and **Dismiss**, plus **Add all** and **Dismiss all**.
+  Accepted tags join the form's tag field; **nothing is saved until you press Upload**, and a tag
+  you did not accept is never sent. A tag already on the form is never suggested again, the 20-tag
+  limit is respected, and **Show recognised text** lets you see what was read.
+- **States:** progress with Cancel while running; an error with **Try again** if the engine cannot start
+  or the PDF cannot be read; a message when a file is too large (over 20 MB) or contains no readable
+  text.
+- **Limits:** English text only; only the first 3 pages of a scanned PDF are read; handwriting and
+  low-resolution photos recognise poorly; the suggestion rules are heuristics, not understanding.
+  This is real OCR, not a simulation.
 
 ## Testing
 
@@ -237,7 +314,7 @@ reachable from the worker.
 npm test
 ```
 
-**38 test files, 319 tests** (Vitest + Testing Library + jsdom, IndexedDB via `fake-indexeddb`).
+**45 test files, 454 tests** (Vitest + Testing Library + jsdom, IndexedDB via `fake-indexeddb`).
 Roughly, by area:
 
 | Area | What is covered |
@@ -248,7 +325,9 @@ Roughly, by area:
 | Preview / download / ZIP | File-type sniffing, source resolution, download errors, ZIP core, worker client (errors, stalls, cancellation) and the worker entry |
 | Virtualisation | 1,000-row table windows to a few dozen DOM rows, ARIA row counts, selection |
 | Offline cache | TTL, versioning, owner scoping, pruning, corrupted entries, fallback only on network/timeout errors, refetch on reconnect |
-| Configuration and architecture | Environment validation, layering rules |
+| Natural-language search | Date and range parsing (fixed clock), heads, tags, text, caps; the Vercel Function (access control, rate limit, upstream failures, model output distrust, key never leaked); the AI client and its fallbacks; the search box states |
+| OCR and auto-tagging | Tag-suggestion rules; the OCR client (guards, image and PDF paths, cancel, engine failure) with Tesseract.js and pdf.js mocked; the suggestions panel (accept, dismiss, limits, empty, error) |
+| Configuration and architecture | Environment validation, layering rules, and that Tesseract.js, pdf.js and chrono-node are loaded only on demand and no LLM key exists in browser code |
 
 Also run `npx tsc -b` and `npm run lint`; both are clean.
 
@@ -266,6 +345,8 @@ Also run `npx tsc -b` and `npm run lint`; both are clean.
 6. `__ctl?failUpload=1`, then upload: the Syncing row disappears and an error with Retry appears.
 7. Run a search, then `__ctl?down=1` and reload: the saved results appear with the "server could not be reached" banner; `__ctl?down=0` and *Try again now* refreshes them.
 8. Resize to 390 px wide: no horizontal scrolling, navigation moves into a drawer.
+9. Search page: click *Find HR files uploaded last week* (the URL gains `minor=HR` and last Monday–Sunday dates); try a sentence with no filters ("find me the documents please") and see the empty message.
+10. Upload page: attach an image containing text, press *Suggest tags*, add one tag and dismiss another, then upload: only the added tag is sent.
 
 ## Deployment (Vercel)
 
@@ -277,7 +358,11 @@ Also run `npx tsc -b` and `npm run lint`; both are clean.
 - **Security headers:** a Content-Security-Policy (`script-src 'self'`; workers from `self`/`blob:`;
   PDF/image previews from `blob:`; API and file hosts over `https:` only; no framing), plus
   `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`.
-- **Caching:** hashed files in `/assets/` are cached for a year (`immutable`); `index.html` is not.
+- **Caching:** hashed files in `/assets/` are cached for a year (`immutable`); `index.html` is not;
+  the OCR files in `/ocr/` are cached for a day (they are not content-hashed).
+- **Bonus features:** `/api/` and `/ocr/` are excluded from the SPA rewrite, so `api/nl-search.ts`
+  deploys as a Vercel Function and a missing OCR file returns a real 404. The CSP allows
+  `'wasm-unsafe-eval'` for the OCR engine's WebAssembly.
 
 **Steps**
 
@@ -305,6 +390,10 @@ adjust `connect-src`, `img-src` and `frame-src` in `vercel.json`.
 - File content is verified by magic bytes before upload and before preview; only PDFs and raster images
   render inline; file URLs must be `http(s)`.
 - Error details shown to users contain response *structure* only, never values.
+- **LLM key:** `GROQ_API_KEY` exists only in the server environment and is read only by `api/nl-search.ts`;
+  a test fails the build if a Groq key name or host appears in `src/`. The function accepts same-origin
+  JSON only, bounds request size and rate, treats the sentence as data, and returns only validated
+  filters (it never echoes upstream text). OCR is local: the file is not uploaded for analysis.
 - `npm audit --omit=dev`: 0 known vulnerabilities at the time of writing.
 
 ## Known backend API limitations

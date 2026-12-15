@@ -13,6 +13,7 @@ import { useUploadDocument, useUploads, type UploadItem } from '@/hooks/useUploa
 import { uploadFormSchema, type UploadFormValues } from '@/schemas/upload'
 import { FileDropzone } from './FileDropzone'
 import { RecentUploads } from './RecentUploads'
+import { TagSuggestionsPanel } from './TagSuggestionsPanel'
 
 const EMPTY_VALUES: DefaultValues<UploadFormValues> = {
   documentDate: undefined,
@@ -29,6 +30,7 @@ export function UploadForm() {
     register,
     handleSubmit,
     setValue,
+    getValues,
     reset,
     formState: { errors },
   } = useForm<UploadFormValues>({
@@ -38,6 +40,7 @@ export function UploadForm() {
 
   const majorHead = useWatch({ control, name: 'majorHead' })
   const file = useWatch({ control, name: 'file' })
+  const tags = useWatch({ control, name: 'tags' })
   const minorOptions = majorHead ? MINOR_HEADS[majorHead] : []
 
   const { upload, cancel, dismiss } = useUploadDocument()
@@ -75,6 +78,21 @@ export function UploadForm() {
     reset(EMPTY_VALUES)
     setFormKey((k) => k + 1)
     setFocusRequest((n) => n + 1) // moves focus to the list so the feedback is noticed
+  }
+
+  /** Only tags the user explicitly accepted get here; they join the form and are saved with the upload. */
+  function acceptSuggestedTags(accepted: string[]) {
+    const current = getValues('tags') ?? []
+    const have = new Set(current.map((t) => t.toLowerCase()))
+    const next = [...current]
+    for (const tag of accepted) {
+      if (next.length >= UPLOAD_LIMITS.maxTags) break
+      if (!have.has(tag.toLowerCase())) {
+        have.add(tag.toLowerCase())
+        next.push(tag)
+      }
+    }
+    setValue('tags', next, { shouldDirty: true, shouldValidate: true })
   }
 
   function editAgain(values: UploadFormValues) {
@@ -252,6 +270,16 @@ export function UploadForm() {
                   <p id="file-message" role="alert" className="text-sm text-destructive">
                     {errors.file.message}
                   </p>
+                ) : null}
+                {file ? (
+                  <TagSuggestionsPanel
+                    key={`${file.name}:${file.size}:${file.lastModified}`}
+                    file={file}
+                    tags={tags ?? []}
+                    maxTags={UPLOAD_LIMITS.maxTags}
+                    maxTagLength={UPLOAD_LIMITS.maxTagLength}
+                    onAccept={acceptSuggestedTags}
+                  />
                 ) : null}
               </CardContent>
             </Card>

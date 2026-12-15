@@ -74,7 +74,14 @@ from the real Allsoft backend**, because that needs a registered mobile number a
 
 ## Section 7: Bonus (AI-driven and smart features)
 
-❌ Not attempted (optional, only after Sections 1–6). No LLM key exists anywhere in the project.
+✅ **Attempted after Sections 1–6** (Phase 8). See README → *AI bonus features*.
+
+| # | Requirement | Status |
+|---|---|---|
+| 7.1 | Natural-language search, chrono-node dates, mapped to the existing search API | ✅ Built-in parser (real, tested, verified in a browser against a mock API). **Optional Groq mode** via a same-origin Vercel Function; the key is server-side only. ⚠️ Groq itself was **never called live** (no key): the function was exercised with mocked and stubbed upstreams |
+| 7.2 | OCR in a Web Worker, PDF pages rendered to images, suggested tags, accept/reject | ✅ Real Tesseract.js (own Web Worker, self-hosted) and pdf.js; image, text-layer PDF and scanned-PDF paths verified in a browser under the production CSP. Accept/reject is explicit and nothing is saved without Upload |
+
+Caveats: the API has no upload-date filter, so "uploaded last week" matches the document date (the UI says so); OCR is English only and reads the first 3 pages of a scanned PDF; the first OCR run downloads about 5 MB (self-hosted).
 
 ## Additional instructions
 

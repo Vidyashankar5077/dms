@@ -36,7 +36,7 @@ export default defineConfig({
     environment: 'jsdom',
     // Enables Testing Library's automatic cleanup between tests.
     globals: true,
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'api/**/*.test.ts'],
     // In-memory IndexedDB for the offline cache (jsdom has none).
     setupFiles: ['src/test/setup.ts'],
     // Component tests import a large module graph (Radix, TanStack, react-day-picker);

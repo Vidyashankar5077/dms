@@ -49,3 +49,37 @@ describe('architecture: responses are validated, not trusted (assignment 6.4)', 
     expect(importing(/from\s+['"]axios['"]/).filter((p) => !p.endsWith('apiClient.ts') && !p.includes('/hooks/') && !p.includes('/lib/') && !p.includes('/services/errors'))).toEqual([])
   })
 })
+
+describe('architecture: optional AI features (assignment section 7)', () => {
+  // Static imports of these would put megabytes into the first page load.
+  const staticImport = (pkg: string) => new RegExp(`^\\s*import[^'"\\n]*from\\s+['"]${pkg}[^'"]*['"]`, 'm')
+
+  it('Tesseract.js and pdf.js are used only by the OCR client, and only through dynamic import()', () => {
+    for (const pkg of ['tesseract\\.js', 'pdfjs-dist']) {
+      const users = importing(new RegExp(`['"]${pkg}`))
+      expect(users, pkg).toEqual(['/src/services/ocrClient.ts'])
+      for (const path of users) {
+        const body = (sources[path] ?? '').replace(/import type[^\n]*\n/g, '')
+        expect(body, `${path} must not statically import ${pkg}`).not.toMatch(staticImport(pkg))
+      }
+    }
+  })
+
+  it('chrono-node is used only by the natural-language parser, loaded on demand', () => {
+    expect(importing(/['"]chrono-node['"]/)).toEqual(['/src/lib/naturalQuery.ts'])
+    expect(sources['/src/lib/naturalQuery.ts']).not.toMatch(staticImport('chrono-node'))
+  })
+
+  it('no LLM key or LLM host exists in browser code', () => {
+    // The Groq key is read only by the server function in api/; the browser only calls our own endpoint.
+    expect(importing(/GROQ_API_KEY|VITE_GROQ|api\.groq\.com/i)).toEqual([])
+  })
+
+  it('the server function reads its key from the server environment and never from a VITE_ variable', async () => {
+    const fn = (await import('../api/nl-search.ts?raw')).default as string
+    expect(fn).toMatch(/GROQ_API_KEY/)
+    const code = fn.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    expect(code).not.toMatch(/VITE_|import\.meta\.env/)
+    expect(code).not.toMatch(/from\s+['"]@\/|from\s+['"]\.\.\/src/) // self-contained: nothing from the browser bundle
+  })
+})

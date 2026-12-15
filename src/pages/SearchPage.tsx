@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { PageHeader } from '@/components/common'
+import { NaturalLanguageSearch } from '@/components/search/NaturalLanguageSearch'
 import { SearchFilters } from '@/components/search/SearchFilters'
 import { SearchResults } from '@/components/search/SearchResults'
 import { useDocumentSearch } from '@/hooks/useDocumentSearch'
@@ -32,6 +33,8 @@ export default function SearchPage() {
         title="Search Documents"
         description="Find documents by category, tags and date, then preview or download them as individual files or a ZIP."
       />
+
+      <NaturalLanguageSearch onApply={handleSearch} />
 
       <SearchFilters
         applied={state.filters}
