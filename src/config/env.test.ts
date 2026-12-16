@@ -15,19 +15,27 @@ describe('environment configuration', () => {
     vi.unstubAllEnvs()
   })
 
-  it('has no token path until one is configured (sign-in must fail closed)', async () => {
+  it('defaults to the verified token path and row keys (no configuration needed for the real API)', async () => {
     const env = await loadEnv({})
-    expect(env.validateOtpTokenPath).toBeNull()
-  })
-
-  it('splits VITE_VALIDATE_OTP_TOKEN_PATH into keys', async () => {
-    const env = await loadEnv({ VITE_VALIDATE_OTP_TOKEN_PATH: 'data.token' })
     expect(env.validateOtpTokenPath).toEqual(['data', 'token'])
+    expect(env.searchFieldKeys).toEqual({ id: 'document_id', fileName: undefined, fileUrl: 'file_url' })
   })
 
-  it('treats an empty VITE_VALIDATE_OTP_TOKEN_PATH as unset', async () => {
-    const env = await loadEnv({ VITE_VALIDATE_OTP_TOKEN_PATH: '  ' })
-    expect(env.validateOtpTokenPath).toBeNull()
+  it('splits a configured VITE_VALIDATE_OTP_TOKEN_PATH into keys', async () => {
+    const env = await loadEnv({ VITE_VALIDATE_OTP_TOKEN_PATH: 'result.access_token' })
+    expect(env.validateOtpTokenPath).toEqual(['result', 'access_token'])
+  })
+
+  it('treats blank values as unset, so the verified defaults apply', async () => {
+    const env = await loadEnv({ VITE_VALIDATE_OTP_TOKEN_PATH: '  ', VITE_SEARCH_ID_KEY: '', VITE_SEARCH_FILE_URL_KEY: ' ' })
+    expect(env.validateOtpTokenPath).toEqual(['data', 'token'])
+    expect(env.searchFieldKeys.id).toBe('document_id')
+    expect(env.searchFieldKeys.fileUrl).toBe('file_url')
+  })
+
+  it('lets another backend override the row keys', async () => {
+    const env = await loadEnv({ VITE_SEARCH_ID_KEY: 'doc_id', VITE_SEARCH_FILE_URL_KEY: 'file_path', VITE_SEARCH_FILE_NAME_KEY: 'name' })
+    expect(env.searchFieldKeys).toEqual({ id: 'doc_id', fileName: 'name', fileUrl: 'file_path' })
   })
 
   it.each(['data..token', '.token', 'data.', 'data token', 'data/token'])(

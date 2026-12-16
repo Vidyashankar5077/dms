@@ -636,8 +636,9 @@ A search row:
 | Search dates are `YYYY-MM-DD` | `formatSearchDate` (`src/utils/date.ts`) for `from_date`/`to_date`, request schema updated; upload `document_date` stays `DD-MM-YYYY` (the Postman example; stored dates match it) |
 | Files have no CORS | `proxiedFileUrl` (`src/services/fileSource.ts`) rewrites URLs on the bucket to `/file-proxy/…` on the app origin; `vercel.json` and `vite.config.ts` forward that prefix to the bucket, signature unchanged. Checked locally through `vite preview`: three real files (JPEG and PNG) came back byte-for-byte; an unsigned path gave 403 |
 | Expired links give 403 | The 401/403 file error now says links expire 30 minutes after a search and asks to search again |
-| Token location | `VITE_VALIDATE_OTP_TOKEN_PATH=data.token` (configuration, no code change) |
-| Row keys | `VITE_SEARCH_ID_KEY=document_id`, `VITE_SEARCH_FILE_URL_KEY=file_url`; no file-name key exists, the name comes from the URL |
+| Token location | `data.token` is the default of `VITE_VALIDATE_OTP_TOKEN_PATH` (`src/config/env.ts`); the fail-closed "format not verified" branch was removed. A reply without a token gives a clear message (request a new OTP) plus the masked structure |
+| Row keys | Defaults `document_id` and `file_url` for `VITE_SEARCH_ID_KEY` / `VITE_SEARCH_FILE_URL_KEY`; no file-name key exists, the name comes from the URL |
+| Server messages | The `"Error : "` prefix of messages such as `"Error : Invalid OTP"` is dropped before display |
 
 ### 17.5 Still open
 

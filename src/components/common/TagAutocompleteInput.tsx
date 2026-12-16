@@ -20,7 +20,7 @@ export function TagAutocompleteInput(props: Props) {
   const debounced = useDebouncedValue(query.trim(), DEBOUNCE_MS)
   const { data, isFetching, error } = useTagSuggestions(debounced)
 
-  // Surface the masked response structure once, to help verify the unverified format.
+  // In development, log the masked structure if the tag response ever changes format.
   useEffect(() => {
     if (import.meta.env.DEV && isApiError(error) && error.details) {
       console.warn('[tags] unrecognised /documentTags response structure:\n' + error.details)

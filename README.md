@@ -15,8 +15,8 @@ runtime schema validation, and an offline cache.
 > tag suggestions, search (category, tags, dates, paging) and the stored files were checked against
 > `apis.allsoft.co`. Three findings changed the code: tags come back as `{ id, label }`, the search
 > date filters need `YYYY-MM-DD`, and files live on S3 without CORS, so they are read through a
-> same-origin proxy (`/file-proxy`). Set the three variables in [Environment variables](#environment-variables)
-> marked *verified value*.
+> same-origin proxy (`/file-proxy`). The verified token location and row keys are built-in defaults,
+> so only `VITE_API_BASE_URL` has to be configured.
 >
 > **There is no Delete endpoint** (nor download, nor tag edit) in the Postman collection, so delete is
 > not implemented. A fake one would be misleading, so there is none.
@@ -108,9 +108,9 @@ validated with Zod at start-up; a missing or malformed value stops the app with 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `VITE_API_BASE_URL` | yes | – | API base URL, for example `https://apis.allsoft.co/api/documentManagement` |
-| `VITE_VALIDATE_OTP_TOKEN_PATH` | for sign-in | unset | Dot path to the token in the `validateOTP` success body. **Verified value: `data.token`.** While unset, sign-in fails closed and shows the masked response structure |
-| `VITE_SEARCH_FILE_URL_KEY` | for real preview/download/ZIP | unset | Field of a search row that holds the file URL. **Verified value: `file_url`** |
-| `VITE_SEARCH_ID_KEY` | recommended | unset | Field holding the document id. **Verified value: `document_id`** |
+| `VITE_VALIDATE_OTP_TOKEN_PATH` | no | `data.token` (verified) | Dot path to the token in the `validateOTP` success body. Change only for a different backend |
+| `VITE_SEARCH_FILE_URL_KEY` | no | `file_url` (verified) | Field of a search row that holds the file URL |
+| `VITE_SEARCH_ID_KEY` | no | `document_id` (verified) | Field holding the document id |
 | `VITE_SEARCH_FILE_NAME_KEY` | no | unset | Field holding the file name. The real rows have none, so leave it unset: the name is taken from the file URL |
 | `VITE_FILE_BASE_URL` | no | unset | Origin used to resolve relative file URLs. Not needed for the real API (its file URLs are absolute) |
 | `VITE_DEMO_FILES` | no | `true` | `false` hides the labelled demo-files option on the search page |
@@ -394,10 +394,9 @@ Also run `npx tsc -b` and `npm run lint`; both are clean.
 2. In Vercel choose **Add New → Project** and import the repository. Framework preset **Vite**,
    build command `npm run build`, output directory `dist` (all already in `vercel.json`).
 3. Under **Settings → Environment Variables** add at least `VITE_API_BASE_URL`
-   (`https://apis.allsoft.co/api/documentManagement`) for *Production* and *Preview*, plus the
-   verified `VITE_VALIDATE_OTP_TOKEN_PATH=data.token`, `VITE_SEARCH_ID_KEY=document_id` and
-   `VITE_SEARCH_FILE_URL_KEY=file_url`. **Redeploy after changing a variable**: `VITE_*`
-   values are baked in at build time.
+   (`https://apis.allsoft.co/api/documentManagement`) for *Production* and *Preview*. The token
+   location and row keys default to the verified values, so nothing else is required.
+   **Redeploy after changing a variable**: `VITE_*` values are baked in at build time.
 4. Deploy. With the CLI: `npm i -g vercel`, `vercel login`, `vercel` (preview), `vercel --prod`.
 5. Smoke-test the production URL: open `/search` directly while signed out (you should land on
    `/login`), sign in, refresh on `/upload`, and check the browser console for CSP errors.
@@ -427,9 +426,9 @@ explicitly rather than faked.
 
 | Gap | Consequence |
 |---|---|
-| **Sign-in token location** is not documented | Verified as `data.token`; sign-in still fails closed if `VITE_VALIDATE_OTP_TOKEN_PATH` is not set |
+| **Sign-in token location** is not documented | Verified as `data.token` and built in as the default. If a reply ever lacks the token, sign-in stops with a clear message (request a new OTP) and the masked response structure |
 | **No delete endpoint** | Delete is not implemented, and nothing pretends to delete. The optimistic pattern is applied to upload and tags; a delete mutation can reuse it if an endpoint appears |
-| **No download / file endpoint; files on S3 without CORS** | Preview, download and ZIP use the row's `file_url` (set `VITE_SEARCH_FILE_URL_KEY=file_url`), read through the same-origin `/file-proxy`. Links expire 30 minutes after the search. If the key is unset, rows have no file and a **labelled demo-files** option stands in |
+| **No download / file endpoint; files on S3 without CORS** | Preview, download and ZIP use the row's `file_url`, read through the same-origin `/file-proxy`. Links expire 30 minutes after the search. If a row has no file URL, a **labelled demo-files** option stands in |
 | **Search rows have no tags and no file name** | The Tags column stays empty for real results (tag *filtering* works); the file name is taken from the file URL |
 | **No create/edit-tag endpoint** | Tags are created implicitly by `saveDocumentEntry`; "tag changes" are optimistic suggestion updates only |
 | **No master-data endpoint** for names/departments | The second dropdown is static, configurable sample data |

@@ -48,8 +48,8 @@ export interface RowFieldKeys {
 const configured = (key: string | undefined): readonly string[] | null => (key ? [key] : null)
 
 export const ROW_FIELD_KEYS: RowFieldKeys = {
-  // Unknown until a real row is seen; mapped only when named in the environment
-  // (VITE_SEARCH_ID_KEY / VITE_SEARCH_FILE_NAME_KEY / VITE_SEARCH_FILE_URL_KEY).
+  // From the environment: `document_id` and `file_url` by default (verified 2026-12-16);
+  // real rows have no file-name field, so that one is mapped only when named.
   id: configured(env.searchFieldKeys.id),
   fileName: configured(env.searchFieldKeys.fileName),
   fileUrl: configured(env.searchFieldKeys.fileUrl),

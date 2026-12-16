@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/services/errors'
 import {
+  MISSING_TOKEN_MESSAGE,
   VALIDATE_OTP_TOKEN_PATH,
   adaptGenerateOtpResponse,
   adaptValidateOtpResponse,
@@ -17,17 +18,32 @@ function catchApiError(fn: () => unknown): ApiError {
 }
 
 describe('adaptValidateOtpResponse', () => {
-  it('fails closed while the token location is unverified, and never leaks values', () => {
-    expect(VALIDATE_OTP_TOKEN_PATH).toBeNull()
-    const error = catchApiError(() => adaptValidateOtpResponse({ status: true, data: { token: 'abc-secret-123' } }))
-    expect(error.kind).toBe('unexpected-response')
-    expect(error.details).toContain('"token": "string(length 14)"')
-    expect(error.details).not.toContain('abc-secret-123')
+  // Shape of the real body (verified 2026-12-16); the values are made up.
+  const real = {
+    status: true,
+    data: {
+      token: 'abc-secret-123',
+      user_id: 'u-1',
+      user_name: 'Test User',
+      roles: [{ id: 1, role: 'User', role_slug: 'user', home: '/home' }],
+    },
+  }
+
+  it('reads the token from the real body at the default path data.token', () => {
+    expect(VALIDATE_OTP_TOKEN_PATH).toEqual(['data', 'token'])
+    expect(adaptValidateOtpResponse(real)).toEqual({ token: 'abc-secret-123' })
   })
 
-  // The path below is a TEST INPUT exercising the extraction mechanism, not a
-  // claim about the real API's response format.
-  it('extracts a string at the configured path', () => {
+  it('explains a missing token and shows only the masked structure', () => {
+    const error = catchApiError(() => adaptValidateOtpResponse({ status: true, data: { user_id: 'secret-user-77' } }))
+    expect(error.kind).toBe('unexpected-response')
+    expect(error.message).toBe(MISSING_TOKEN_MESSAGE)
+    expect(error.message).toMatch(/Request a new OTP/)
+    expect(error.details).toContain('"user_id": "string(length 14)"')
+    expect(error.details).not.toContain('secret-user-77')
+  })
+
+  it('extracts a string at a configured path', () => {
     expect(adaptValidateOtpResponse({ a: { b: 'tok' } }, ['a', 'b'])).toEqual({ token: 'tok' })
   })
 

@@ -56,11 +56,40 @@ describe('adaptSearchResponse', () => {
     expect(page.sampleShape).toBeUndefined()
   })
 
-  it('does not invent ids, file names or file URLs', () => {
-    const [first] = adaptSearchResponse({ data: [{ ...row, id: 99, file_name: 'a.pdf', file_url: 'http://x' }] }, 0).rows
+  it('does not invent ids, file names or file URLs from look-alike fields', () => {
+    const [first] = adaptSearchResponse({ data: [{ ...row, id: 99, file_name: 'a.pdf', url: 'http://x' }] }, 0).rows
     expect(first?.id).toBeUndefined()
     expect(first?.fileName).toBeUndefined()
     expect(first?.fileUrl).toBeUndefined()
+  })
+
+  it('maps a real row (verified shape, made-up values) with the default keys', () => {
+    const real = {
+      document_id: 25,
+      major_head: 'Professional',
+      minor_head: 'IT',
+      file_url: 'https://bucket.test/fileUploads/a.jpg?X-Amz-Signature=x',
+      document_date: '2024-02-01T00:00:00',
+      document_remarks: 'test',
+      upload_time: '2024-02-26T16:14:33',
+      uploaded_by: 'Sagar',
+      total_count: 365,
+    }
+    const page = adaptSearchResponse({ status: true, data: [real], recordsTotal: 365, recordsFiltered: 365 }, 0)
+    expect(page.total).toBe(365)
+    expect(page.rows[0]).toMatchObject({
+      id: '25',
+      key: '25',
+      fileUrl: real.file_url,
+      majorHead: 'Professional',
+      minorHead: 'IT',
+      documentDate: '2024-02-01T00:00:00',
+      remarks: 'test',
+      uploadedBy: 'Sagar',
+      tags: [],
+    })
+    expect(page.rows[0]?.fileName).toBeUndefined()
+    expect([...page.unmappedKeys].sort()).toEqual(['total_count', 'upload_time'])
   })
 
   it('uses positional keys that continue across pages, and never calls them ids', () => {
@@ -111,10 +140,10 @@ describe('adaptSearchResponse', () => {
 describe('configurable id / file keys', () => {
   const keys = { ...ROW_FIELD_KEYS, id: ['doc_id'], fileName: ['name'], fileUrl: ['file_path'] }
 
-  it('leaves id, file name and file URL unmapped unless the environment names them', () => {
-    expect(ROW_FIELD_KEYS.id).toBeNull()
+  it('uses the verified id and file URL keys by default; real rows have no file-name field', () => {
+    expect(ROW_FIELD_KEYS.id).toEqual(['document_id'])
+    expect(ROW_FIELD_KEYS.fileUrl).toEqual(['file_url'])
     expect(ROW_FIELD_KEYS.fileName).toBeNull()
-    expect(ROW_FIELD_KEYS.fileUrl).toBeNull()
   })
 
   it('maps them from the configured field names and uses the id as the row key', () => {

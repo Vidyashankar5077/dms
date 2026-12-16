@@ -76,7 +76,7 @@ describe('apiClient', () => {
     apiClient.defaults.adapter = respondWith(200, OBSERVED.invalidOtp)
     const b = await failure(() => apiClient.post('/validateOTP', {}))
     expect(b.kind).toBe('business')
-    expect(b.message).toBe('Error : Invalid OTP')
+    expect(b.message).toBe('Invalid OTP') // the server's "Error : " prefix is dropped
   })
 
   it('treats 401 with a session as expiry: notifies the handler and throws unauthorized', async () => {

@@ -38,7 +38,9 @@ function messageFromBody(body: unknown): string | undefined {
   if (!isRecord(body)) return undefined
   for (const key of ['message', 'data'] as const) {
     const value = body[key]
-    if (typeof value === 'string' && value.trim()) return value.trim()
+    // The server prefixes some messages with "Error : " (e.g. "Error : Invalid OTP"); the UI already says it is an error.
+    const text = typeof value === 'string' ? value.trim().replace(/^error\s*:\s*/i, '').trim() : ''
+    if (text) return text
   }
   return undefined
 }

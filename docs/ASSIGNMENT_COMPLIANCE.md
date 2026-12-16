@@ -4,7 +4,7 @@ Checked against *Front-End Developer Assignment: Document Management System Inte
 on 2026-12-15, and re-checked against the **live API with a registered number on 2026-12-16**. **Status key:** ✅ done and verified · ⚠️ done, with a limitation caused by the backend or
 by something not yet verifiable · ❌ not done.
 
-**How things were verified.** "Unit" means an automated Vitest test (55 files, 571 tests, all passing on 2026-12-16).
+**How things were verified.** "Unit" means an automated Vitest test (55 files, 574 tests, all passing on 2026-12-16).
 "Browser" means exercised by hand in Chrome against a **production build served with the
 `vercel.json` headers**, a mock of the five endpoints (`scripts/mock-api.mjs`-style, invented response
 bodies) and the real browser IndexedDB. "Live" means checked with curl against the real Allsoft API
@@ -22,7 +22,7 @@ Uploading to the real API was **not** tried, because a test document could not b
 
 | Req | Status | Evidence |
 |---|---|---|
-| 2.1 OTP login; token from OTP validation sent on later requests | ✅ | Two-step flow; token sent in the `token` header on every request. Live: real OTP accepted, token found at `data.token`, and authenticated tags/search calls succeeded with it. Requires `VITE_VALIDATE_OTP_TOKEN_PATH=data.token` in the deployment |
+| 2.1 OTP login; token from OTP validation sent on later requests | ✅ | Two-step flow; token sent in the `token` header on every request. Live: real OTP accepted, token found at `data.token`, and authenticated tags/search calls succeeded with it. `data.token` is the built-in default; a reply without a token stops sign-in with a clear message (request a new OTP) |
 | 2.2 Mobile number is your own | n/a (data) | Entered at runtime; nothing hard-coded |
 | 2.3 Static admin user-creation form (username, password) | ✅ | `/admin/users`; Zod-validated; nothing is sent (no endpoint exists); labelled as a demonstration |
 
@@ -51,7 +51,7 @@ Uploading to the real API was **not** tried, because a test document could not b
 
 | Req | Status | Evidence |
 |---|---|---|
-| 5.1 Results with preview / download | ✅ | Live: rows carry `file_url`, a 30-minute pre-signed S3 URL on a bucket **without CORS**. Files are read through the same-origin `/file-proxy` (Vercel rewrite; Vite proxy locally); three real files fetched byte-for-byte through `vite preview`. Needs `VITE_SEARCH_FILE_URL_KEY=file_url`. ⚠️ Not yet checked on the deployed site |
+| 5.1 Results with preview / download | ✅ | Live: rows carry `file_url`, a 30-minute pre-signed S3 URL on a bucket **without CORS**. Files are read through the same-origin `/file-proxy` (Vercel rewrite; Vite proxy locally); three real files fetched byte-for-byte through `vite preview`. `file_url` is the built-in default key. ⚠️ Not yet checked on the deployed site |
 | 5.2 Preview PDF and images; message for unsupported types | ✅ | Browser (production CSP): PDF in the browser viewer and PNG rendered from blobs with no CSP violations; unsupported types show a message (unit). Type decided from bytes |
 | 5.3 Download one file; download all as ZIP | ✅ | Browser: single download produced `Invoice 1.pdf` (valid PDF); 4-file ZIP produced with the right 4 entries. Real files go through the same proxy as 5.1. A labelled demo-files fallback exists for when rows have no file URL |
 
@@ -96,7 +96,7 @@ Caveats: the API has no upload-date filter, so "uploaded last week" matches the 
 
 | Item | Status | Notes |
 |---|---|---|
-| Deploy to Vercel | ✅ | https://dms-nine-iota.vercel.app. Deep links (`/login`, `/search`) return the app, a missing asset returns 404, and the CSP and security headers are served. `VITE_VALIDATE_OTP_TOKEN_PATH` still has to be set in Vercel once a real sign-in succeeds |
+| Deploy to Vercel | ✅ | https://dms-nine-iota.vercel.app. Deep links (`/login`, `/search`) return the app, a missing asset returns 404, and the CSP and security headers are served. Redeploy needed for the 2026-12-16 fixes (no extra variables) |
 | `vercel.json` rewrite for client-side routes | ✅ | Equivalent to the brief's reference, but it leaves `/assets/` alone so a missing chunk 404s instead of returning HTML. Verified with a local server that applies the same rewrite and header rules (deep links return the app, assets return files, missing assets 404), and on the Vercel deployment with the same checks |
 | Mock data or scripts | ✅ | `scripts/mock-api.mjs` (+ `npm run dev:mock`), `src/demo/` demo files |
 | Postman collection | ✅ | `postman/`: collection + production and local-mock environments, automatic token capture, error-case folder, tests on every request. All 13 requests checked against the local mock API |
@@ -105,8 +105,7 @@ Caveats: the API has no upload-date filter, so "uploaded last week" matches the 
 
 ## Open risks, in order of importance
 
-1. **Deployment settings:** `VITE_VALIDATE_OTP_TOKEN_PATH=data.token`, `VITE_SEARCH_ID_KEY=document_id` and
-   `VITE_SEARCH_FILE_URL_KEY=file_url` must be set in Vercel, followed by a redeploy.
+1. **Redeploy** with the current code (the verified values are built in; no extra Vercel variables needed).
 2. **File proxy on Vercel** was checked only through the equivalent Vite proxy; open one preview on the
    deployed site.
 3. **Upload against the real API** was not sent (no way to delete a test document), so the success body and

@@ -50,7 +50,7 @@ export function FileAccessBanner({ withoutFile, total, demoAvailable, demoOn, on
         </p>
         {import.meta.env.DEV ? (
           <p className="mt-1 text-xs">
-            Developer: once the real field name is known, set <code>VITE_SEARCH_FILE_URL_KEY</code> in <code>.env</code>.
+            Developer: the file URL is read from the field named by <code>VITE_SEARCH_FILE_URL_KEY</code> (default <code>file_url</code>).
           </p>
         ) : null}
         {demoAvailable ? (

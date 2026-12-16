@@ -129,8 +129,8 @@ export default defineConfig({
     testTimeout: 20_000,
     hookTimeout: 20_000,
     // Independent of any developer's local .env file.
-    // Blank values count as "not set", so the response-field settings below start unmapped here
-    // even when the local .env holds the verified ones.
+    // Blank values count as "not set", so tests always see the built-in (verified) defaults,
+    // whatever a developer's local .env says.
     env: {
       VITE_API_BASE_URL: 'https://api.test.invalid/api/documentManagement',
       VITE_VALIDATE_OTP_TOKEN_PATH: '',

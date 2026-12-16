@@ -8,7 +8,7 @@ import { fileNameFromUrl, sanitizeFileName } from '@/utils/fileName'
  * Where a result row's file comes from.
  *
  *  - `remote`: a URL taken from the search response (only when the field that
- *    holds it has been configured; see `VITE_SEARCH_FILE_URL_KEY`).
+ *    holds it is configured: `VITE_SEARCH_FILE_URL_KEY`, default `file_url`).
  *  - `demo`: a file GENERATED IN THE BROWSER for a row that has no real file.
  *    It is not the document the server stores. Used only when the user turns
  *    the labelled demo mode on.
