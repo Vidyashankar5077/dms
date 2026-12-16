@@ -124,7 +124,7 @@ validated with Zod at start-up; a missing or malformed value stops the app with 
 | Variable | Required | Purpose |
 |---|---|---|
 | `GROQ_API_KEY` | only for AI mode | Read by `api/nl-search.ts` on the server. Never bundled, never sent to the browser |
-| `GROQ_MODEL` | no (default `llama-3.3-70b-versatile`) | Override if Groq retires the default model |
+| `GROQ_MODEL` | no (default `openai/gpt-oss-120b`) | Override if Groq retires the default model |
 
 The API has no master-data endpoint, so the second dropdown (names/departments) is static,
 configurable sample data.

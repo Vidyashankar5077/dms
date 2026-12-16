@@ -28,7 +28,8 @@ const requestSchema = z.object({
 })
 
 const modelSchema = z.object({
-  majorHead: z.enum(MAJOR_HEADS).nullish(),
+  // A model that invents a category (e.g. "HR") should lose that one field, not fail the whole answer.
+  majorHead: z.enum(MAJOR_HEADS).nullish().catch(null),
   minorHead: z.string().max(50).nullish(),
   tags: z.array(z.string().max(50)).max(20).nullish(),
   fromDate: isoDay.nullish(),
@@ -45,7 +46,13 @@ export interface Deps {
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
 /** Groq retires models over time; override with the GROQ_MODEL environment variable if this one goes away. */
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile'
+const DEFAULT_MODEL = 'openai/gpt-oss-120b'
+/**
+ * Reasoning models (gpt-oss, qwen3) spend part of `max_tokens` on hidden "thinking". With a tiny budget
+ * Groq fails with `json_validate_failed: max completion tokens reached`, so leave generous headroom for
+ * the reasoning plus the small JSON answer.
+ */
+const MAX_COMPLETION_TOKENS = 2_000
 const MAX_BODY_BYTES = 8_000
 const UPSTREAM_TIMEOUT_MS = 8_000
 const RATE_LIMIT = { windowMs: 60_000, max: 20 }
@@ -123,15 +130,18 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     return fail(400, 'invalid-request')
   }
 
+  const modelName = deps.env.GROQ_MODEL || DEFAULT_MODEL
   let upstream: Response
   try {
     upstream = await deps.fetch(GROQ_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: deps.env.GROQ_MODEL || DEFAULT_MODEL,
+        model: modelName,
         temperature: 0,
-        max_tokens: 300,
+        max_tokens: MAX_COMPLETION_TOKENS,
+        // Extracting filters is easy: keep reasoning short (only the gpt-oss models accept this setting).
+        ...(modelName.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: buildPrompt(parsed.today, parsed.heads) },

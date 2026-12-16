@@ -70,7 +70,10 @@ describe('POST /api/nl-search: success', () => {
     const sent = JSON.parse(init.body as string)
     expect(sent.temperature).toBe(0)
     expect(sent.response_format).toEqual({ type: 'json_object' })
-    expect(sent.model).toBe('llama-3.3-70b-versatile')
+    expect(sent.model).toBe('openai/gpt-oss-120b')
+    // A reasoning model needs room to think, or Groq fails with "max completion tokens reached".
+    expect(sent.max_tokens).toBeGreaterThanOrEqual(1_000)
+    expect(sent.reasoning_effort).toBe('low')
     // The offered names are in the instructions, the user's sentence only in the user message.
     expect(sent.messages[0].content).toContain('Accounts, HR, IT')
     expect(sent.messages[0].content).toContain('2026-12-15')
@@ -82,7 +85,18 @@ describe('POST /api/nl-search: success', () => {
     const d = deps({ env: { GROQ_API_KEY: KEY, GROQ_MODEL: 'some-other-model' } })
     await handle(request(goodBody), d)
     const init = (d.fetch as ReturnType<typeof vi.fn>).mock.calls[0]![1] as RequestInit
-    expect(JSON.parse(init.body as string).model).toBe('some-other-model')
+    const sent = JSON.parse(init.body as string)
+    expect(sent.model).toBe('some-other-model')
+    expect(sent).not.toHaveProperty('reasoning_effort') // only gpt-oss models accept it
+  })
+
+  it('keeps the filters when the model invents a category', async () => {
+    const reply = { choices: [{ message: { content: JSON.stringify({ majorHead: 'HR', minorHead: 'HR', fromDate: '2026-12-08' }) } }] }
+    const d = deps({ fetch: vi.fn(async () => new Response(JSON.stringify(reply), { status: 200 })) })
+    const res = await handle(request(goodBody), d)
+    expect(res.status).toBe(200)
+    const { filters } = await res.json()
+    expect(filters).toMatchObject({ majorHead: 'Professional', minorHead: 'HR', fromDate: '2026-12-08' })
   })
 
   it('never puts the key in a response', async () => {
@@ -123,7 +137,6 @@ describe('POST /api/nl-search: the model is not trusted', () => {
 
   it.each([
     ['not JSON', 'I am sorry, here you go: ...'],
-    ['an invalid category', JSON.stringify({ majorHead: 'Secret' })],
     ['a malformed date', JSON.stringify({ fromDate: 'last week' })],
     ['too many tags', JSON.stringify({ tags: Array.from({ length: 30 }, (_, i) => `t${i}`) })],
   ])('rejects %s from the model', async (_name, content) => {
