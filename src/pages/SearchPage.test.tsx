@@ -121,7 +121,7 @@ describe('SearchPage', () => {
     expect(requests[0]).toMatchObject({
       major_head: 'Professional',
       minor_head: 'HR',
-      from_date: '01-01-2024',
+      from_date: '2024-01-01',
       tags: [{ tag_name: 'RMC' }],
       search: { value: 'audit' },
       start: 20,

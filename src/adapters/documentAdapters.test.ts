@@ -2,9 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/services/errors'
 import { adaptSaveDocumentResponse, adaptTagsResponse } from './documentAdapters'
 
-// The shapes below are the adapter's documented CANDIDATE inputs (assumption
-// A-15); they are test inputs, not claims about the real API.
+// `{ status, data: [{ id, label }] }` is the real documentTags body (verified 2026-12-16, values
+// changed); the other shapes are still accepted as fallbacks.
 describe('adaptTagsResponse', () => {
+  it('reads the real { status, data: [{ id, label }] } body and drops the blank entry', () => {
+    const real = {
+      status: true,
+      data: [
+        { id: '', label: '' },
+        { id: '2024', label: '2024' },
+        { id: 'work_order', label: 'work_order' },
+      ],
+    }
+    expect(adaptTagsResponse(real)).toEqual(['2024', 'work_order'])
+  })
+
   it('accepts a top-level array of strings or { tag_name } objects', () => {
     expect(adaptTagsResponse(['a', 'b'])).toEqual(['a', 'b'])
     expect(adaptTagsResponse([{ tag_name: 'a' }, { tag_name: 'b' }])).toEqual(['a', 'b'])

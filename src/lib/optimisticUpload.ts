@@ -55,10 +55,15 @@ export function pendingRowFor(values: UploadFormValues, uploadId: string): Docum
   }
 }
 
-/** DD-MM-YYYY → YYYYMMDD, comparable as a string. Empty/invalid → undefined. */
+/**
+ * A date as YYYYMMDD, comparable as a string. Accepts the upload format (DD-MM-YYYY) and the
+ * search-filter format (YYYY-MM-DD, optionally followed by a time). Empty/invalid → undefined.
+ */
 function sortableDate(apiDate: string): string | undefined {
-  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(apiDate)
-  return match ? `${match[3]}${match[2]}${match[1]}` : undefined
+  const dayFirst = /^(\d{2})-(\d{2})-(\d{4})$/.exec(apiDate)
+  if (dayFirst) return `${dayFirst[3]}${dayFirst[2]}${dayFirst[1]}`
+  const yearFirst = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(apiDate)
+  return yearFirst ? `${yearFirst[1]}${yearFirst[2]}${yearFirst[3]}` : undefined
 }
 
 /**

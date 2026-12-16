@@ -72,8 +72,24 @@ function nlSearchDevApi(): Plugin {
   }
 }
 
+/**
+ * Same-origin route to the document bucket for `vite dev` and `vite preview`; production uses the
+ * matching rewrite in `vercel.json`. Values repeat `src/constants/fileProxy.ts` (this config's
+ * tsconfig cannot import from src/); `src/constants/fileProxy.test.ts` keeps all three in step.
+ */
+const FILE_PROXY_PREFIX = '/file-proxy'
+const fileProxy = {
+  [FILE_PROXY_PREFIX]: {
+    target: 'https://allsoft-consulting.s3.ap-south-1.amazonaws.com',
+    changeOrigin: true,
+    rewrite: (path: string) => path.slice(FILE_PROXY_PREFIX.length),
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
+  server: { proxy: fileProxy },
+  preview: { proxy: fileProxy },
   plugins: [react(), tailwindcss(), nlSearchDevApi()],
   resolve: {
     alias: {
@@ -113,6 +129,15 @@ export default defineConfig({
     testTimeout: 20_000,
     hookTimeout: 20_000,
     // Independent of any developer's local .env file.
-    env: { VITE_API_BASE_URL: 'https://api.test.invalid/api/documentManagement' },
+    // Blank values count as "not set", so the response-field settings below start unmapped here
+    // even when the local .env holds the verified ones.
+    env: {
+      VITE_API_BASE_URL: 'https://api.test.invalid/api/documentManagement',
+      VITE_VALIDATE_OTP_TOKEN_PATH: '',
+      VITE_SEARCH_ID_KEY: '',
+      VITE_SEARCH_FILE_NAME_KEY: '',
+      VITE_SEARCH_FILE_URL_KEY: '',
+      VITE_FILE_BASE_URL: '',
+    },
   },
 })

@@ -93,8 +93,8 @@ describe('DashboardPage', () => {
 
     // Every figure is a one-row request for the filter, never an invented value.
     const month = requests.find((r) => r.from_date)
-    expect(month?.to_date).toMatch(/^\d{2}-\d{2}-\d{4}$/)
-    expect(month?.from_date).toMatch(/^01-\d{2}-\d{4}$/)
+    expect(month?.to_date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(month?.from_date).toMatch(/^\d{4}-\d{2}-01$/)
     expect(requests.some((r) => r.major_head === 'Personal' && r.length === 1)).toBe(true)
   })
 

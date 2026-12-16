@@ -11,17 +11,17 @@ runtime schema validation, and an offline cache.
 | GitHub repository | https://github.com/Vidyashankar5077/dms |
 | Live deployment (Vercel) | https://dms-nine-iota.vercel.app |
 
-> **Read this first: two things the backend does not let me finish**
+> **Verified against the real API (2026-12-16).** With a registered mobile number, the OTP login,
+> tag suggestions, search (category, tags, dates, paging) and the stored files were checked against
+> `apis.allsoft.co`. Three findings changed the code: tags come back as `{ id, label }`, the search
+> date filters need `YYYY-MM-DD`, and files live on S3 without CORS, so they are read through a
+> same-origin proxy (`/file-proxy`). Set the three variables in [Environment variables](#environment-variables)
+> marked *verified value*.
 >
-> 1. **Sign-in is not verified against the real API.** The success body of `validateOTP` (where the
->    token sits) has never been observed, because that needs a registered mobile number and a real
->    OTP. The app therefore **fails closed** and refuses to guess. Once the real response is known,
->    set `VITE_VALIDATE_OTP_TOKEN_PATH` (for example `data.token`); no code change is needed.
->    See [Known backend API limitations](#known-backend-api-limitations).
-> 2. **There is no Delete endpoint** (nor download, nor tag edit) in the Postman collection, so delete is
->    not implemented. A fake one would be misleading, so there is none.
+> **There is no Delete endpoint** (nor download, nor tag edit) in the Postman collection, so delete is
+> not implemented. A fake one would be misleading, so there is none.
 >
-> To try everything end to end without a registered number, use the clearly labelled
+> To try everything without a registered number, use the clearly labelled
 > [local mock API](#try-it-without-a-registered-number-local-mock-api).
 
 ## Contents
@@ -108,11 +108,11 @@ validated with Zod at start-up; a missing or malformed value stops the app with 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `VITE_API_BASE_URL` | yes | – | API base URL, for example `https://apis.allsoft.co/api/documentManagement` |
-| `VITE_VALIDATE_OTP_TOKEN_PATH` | for sign-in | unset | Dot path to the token in the `validateOTP` success body, for example `data.token`. While unset, sign-in fails closed and shows the masked response structure |
-| `VITE_SEARCH_FILE_URL_KEY` | for real preview/download/ZIP | unset | Field of a search row that holds the file URL (see [limitations](#known-backend-api-limitations)) |
-| `VITE_SEARCH_FILE_NAME_KEY` | no | unset | Field holding the file name |
-| `VITE_SEARCH_ID_KEY` | no | unset | Field holding the document id |
-| `VITE_FILE_BASE_URL` | no | unset | Origin used to resolve relative file URLs |
+| `VITE_VALIDATE_OTP_TOKEN_PATH` | for sign-in | unset | Dot path to the token in the `validateOTP` success body. **Verified value: `data.token`.** While unset, sign-in fails closed and shows the masked response structure |
+| `VITE_SEARCH_FILE_URL_KEY` | for real preview/download/ZIP | unset | Field of a search row that holds the file URL. **Verified value: `file_url`** |
+| `VITE_SEARCH_ID_KEY` | recommended | unset | Field holding the document id. **Verified value: `document_id`** |
+| `VITE_SEARCH_FILE_NAME_KEY` | no | unset | Field holding the file name. The real rows have none, so leave it unset: the name is taken from the file URL |
+| `VITE_FILE_BASE_URL` | no | unset | Origin used to resolve relative file URLs. Not needed for the real API (its file URLs are absolute) |
 | `VITE_DEMO_FILES` | no | `true` | `false` hides the labelled demo-files option on the search page |
 | `VITE_MAX_UPLOAD_MB` | no | `10` | Client-side upload size cap (the server's limit is unknown) |
 | `VITE_MINOR_HEADS_PERSONAL` | no | John, Tom, Emily, Sophia, Michael | Names offered for *Personal* (comma-separated) |
@@ -205,11 +205,23 @@ header (not `Authorization`).
 
 | Endpoint | Used for | Request | Verified against the live API |
 |---|---|---|---|
-| `/generateOTP` | request an OTP | `{ mobile_number }` | failure only (unregistered number) |
-| `/validateOTP` | verify OTP, receive token | `{ mobile_number, otp }` | failure only (wrong OTP) |
-| `/saveDocumentEntry` | upload | multipart: `file` + `data` (JSON **string**: `major_head`, `minor_head`, `document_date` `DD-MM-YYYY`, `document_remarks`, `tags: [{tag_name}]`, `user_id`) | request built as specified; success body unobserved |
-| `/searchDocumentEntry` | search | `major_head`, `minor_head`, `from_date`, `to_date`, `tags: [{tag_name}]`, `uploaded_by`, `start`, `length`, `filterId`, `search: { value }` | request built as specified; response unobserved |
-| `/documentTags` | tag suggestions | `{ term }` | request built as specified; response unobserved |
+| `/generateOTP` | request an OTP | `{ mobile_number }` | ✅ `{ status: true, data: "OTP Sent on SMS and WhatsApp" }` |
+| `/validateOTP` | verify OTP, receive token | `{ mobile_number, otp }` | ✅ `{ status: true, data: { token, user_id, user_name, roles: [...] } }` |
+| `/saveDocumentEntry` | upload | multipart: `file` + `data` (JSON **string**: `major_head`, `minor_head`, `document_date` `DD-MM-YYYY`, `document_remarks`, `tags: [{tag_name}]`, `user_id`) | ⚠️ not sent to the real API (it would add a document that cannot be deleted); request built as in the Postman collection |
+| `/searchDocumentEntry` | search | `major_head`, `minor_head`, `from_date`, `to_date` (**`YYYY-MM-DD`**), `tags: [{tag_name}]`, `uploaded_by`, `start`, `length`, `filterId`, `search: { value }` | ✅ `{ status, data: [row], recordsTotal, recordsFiltered }`; filters and paging checked, `length` 1000 accepted |
+| `/documentTags` | tag suggestions | `{ term }` | ✅ `{ status: true, data: [{ id, label }] }` |
+
+A real search row: `document_id`, `major_head`, `minor_head`, `file_url`, `document_date`
+(`2024-02-01T00:00:00`), `document_remarks`, `upload_time`, `uploaded_by` (a name),
+`total_count`. Rows carry **no tags and no file name**.
+
+**Files.** `file_url` is a pre-signed Amazon S3 URL that **expires after 30 minutes** and comes
+from a bucket that sends **no CORS headers**, so the browser may not read it from another origin.
+URLs on that bucket are therefore rewritten to `/file-proxy/…` on the app's own origin, which
+`vercel.json` (production) and `vite.config.ts` (`dev` and `preview`) forward to S3 with the
+signature unchanged. Only links handed out by the API work, and only until they expire; an expired
+link gives HTTP 403, and the app asks you to search again. Host and prefix:
+`src/constants/fileProxy.ts`.
 
 Behaviour that **was** verified against the live API: failures are HTTP 200 with
 `{ "status": false, "data" | "message": … }` (unknown OTP number, wrong OTP); a missing or invalid
@@ -370,6 +382,8 @@ Also run `npx tsc -b` and `npm run lint`; both are clean.
   `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`.
 - **Caching:** hashed files in `/assets/` are cached for a year (`immutable`); `index.html` is not;
   the OCR files in `/ocr/` are cached for a day (they are not content-hashed).
+- **File proxy:** `/file-proxy/*` is rewritten to the document bucket on S3, so previews, downloads
+  and the ZIP worker read files from the app's own origin (the bucket sends no CORS headers).
 - **Bonus features:** `/api/` and `/ocr/` are excluded from the SPA rewrite, so `api/nl-search.ts`
   deploys as a Vercel Function and a missing OCR file returns a real 404. The CSP allows
   `'wasm-unsafe-eval'` for the OCR engine's WebAssembly.
@@ -380,9 +394,9 @@ Also run `npx tsc -b` and `npm run lint`; both are clean.
 2. In Vercel choose **Add New → Project** and import the repository. Framework preset **Vite**,
    build command `npm run build`, output directory `dist` (all already in `vercel.json`).
 3. Under **Settings → Environment Variables** add at least `VITE_API_BASE_URL`
-   (`https://apis.allsoft.co/api/documentManagement`) for *Production* and *Preview*, plus
-   `VITE_VALIDATE_OTP_TOKEN_PATH` once the real `validateOTP` response is known (and the
-   `VITE_SEARCH_*` keys for real file access). **Redeploy after changing a variable**: `VITE_*`
+   (`https://apis.allsoft.co/api/documentManagement`) for *Production* and *Preview*, plus the
+   verified `VITE_VALIDATE_OTP_TOKEN_PATH=data.token`, `VITE_SEARCH_ID_KEY=document_id` and
+   `VITE_SEARCH_FILE_URL_KEY=file_url`. **Redeploy after changing a variable**: `VITE_*`
    values are baked in at build time.
 4. Deploy. With the CLI: `npm i -g vercel`, `vercel login`, `vercel` (preview), `vercel --prod`.
 5. Smoke-test the production URL: open `/search` directly while signed out (you should land on
@@ -413,16 +427,15 @@ explicitly rather than faked.
 
 | Gap | Consequence |
 |---|---|
-| **`validateOTP` success body never observed** (needs a registered number) | Sign-in fails closed until `VITE_VALIDATE_OTP_TOKEN_PATH` is set from a real response |
+| **Sign-in token location** is not documented | Verified as `data.token`; sign-in still fails closed if `VITE_VALIDATE_OTP_TOKEN_PATH` is not set |
 | **No delete endpoint** | Delete is not implemented, and nothing pretends to delete. The optimistic pattern is applied to upload and tags; a delete mutation can reuse it if an endpoint appears |
-| **No download / file endpoint; search response never observed** | Preview, download and ZIP work from a file URL taken from a search row, whose field name is unknown. Set `VITE_SEARCH_FILE_URL_KEY` once known. Until then rows have no file, the buttons say so, and a **labelled demo-files** option stands in for real files |
+| **No download / file endpoint; files on S3 without CORS** | Preview, download and ZIP use the row's `file_url` (set `VITE_SEARCH_FILE_URL_KEY=file_url`), read through the same-origin `/file-proxy`. Links expire 30 minutes after the search. If the key is unset, rows have no file and a **labelled demo-files** option stands in |
+| **Search rows have no tags and no file name** | The Tags column stays empty for real results (tag *filtering* works); the file name is taken from the file URL |
 | **No create/edit-tag endpoint** | Tags are created implicitly by `saveDocumentEntry`; "tag changes" are optimistic suggestion updates only |
 | **No master-data endpoint** for names/departments | The second dropdown is static, configurable sample data |
 | **No user-creation endpoint** | `/admin/users` is a static form, as the brief asks |
-| **Unknown server limits** (max `length`, file size, tag limits) | Pages above 100 rows are fetched as several requests of at most 100; client limits are conservative conveniences |
+| **Unknown server limits** (file size, tag limits) | `length` 1000 was accepted, but pages above 100 rows are still fetched as several requests of at most 100; client limits are conservative conveniences |
+| **`user_id` for uploads** | The app sends the signed-in mobile number. `validateOTP` also returns a `user_id` and `user_name`, and real rows show a name in `uploaded_by`; which one the server expects is not confirmed |
 | **Offline uploads** | Not queued; they fail with a retryable entry |
 
-How to finish the integration once you can sign in: open `/search`, expand **Developer: response
-structure** under the table (development builds), and send me the keys; then set
-`VITE_VALIDATE_OTP_TOKEN_PATH`, `VITE_SEARCH_FILE_URL_KEY` (and the name/id keys). Details and the
-capture protocol are in the API documentation, sections 7 and 10–15.
+The real response formats and how they were checked are in the API documentation, section 17.

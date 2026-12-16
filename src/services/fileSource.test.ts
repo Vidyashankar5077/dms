@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { demoExtensionFor, demoKindFor } from '@/demo/demoFiles'
 import type { DocumentRecord } from '@/adapters/searchAdapters'
-import { getFileSource, resolveFileUrl } from './fileSource'
+import { FILE_PROXY_HOST, FILE_PROXY_PREFIX } from '@/constants/fileProxy'
+import { getFileSource, proxiedFileUrl, resolveFileUrl } from './fileSource'
 
 const row = (overrides: Partial<DocumentRecord> = {}): DocumentRecord => ({
   key: 'row-3',
@@ -69,5 +70,38 @@ describe('getFileSource', () => {
       kind: 'unavailable',
       reason: 'invalid-url',
     })
+  })
+})
+
+describe('proxiedFileUrl', () => {
+  // Shape of a real file_url (verified 2026-12-16), with the signature values replaced.
+  const signed = `https://${FILE_PROXY_HOST}/fileUploads/2024-02-26/4affc8c4.jpg?X-Amz-Expires=1800&X-Amz-Signature=abc%2Fdef`
+
+  it('routes the document bucket through the app origin, keeping path and signature intact', () => {
+    expect(proxiedFileUrl(signed, 'https://app.test')).toBe(
+      `https://app.test${FILE_PROXY_PREFIX}/fileUploads/2024-02-26/4affc8c4.jpg?X-Amz-Expires=1800&X-Amz-Signature=abc%2Fdef`,
+    )
+  })
+
+  it('leaves every other URL alone', () => {
+    for (const url of [
+      'https://files.test/a.pdf',
+      'http://localhost:4181/files/3',
+      `http://${FILE_PROXY_HOST}/a.pdf`,
+      `https://${FILE_PROXY_HOST}:8443/a.pdf`,
+      `https://evil.test/${FILE_PROXY_HOST}/a.pdf`,
+    ]) {
+      expect(proxiedFileUrl(url, 'https://app.test')).toBe(url)
+    }
+  })
+
+  it('is what getFileSource returns for a bucket URL, still named from the original path', () => {
+    const source = getFileSource(row({ fileUrl: signed }), { demoEnabled: false })
+    expect(source).toEqual({
+      kind: 'remote',
+      url: proxiedFileUrl(signed),
+      fileName: '4affc8c4.jpg',
+    })
+    expect(source.kind === 'remote' && source.url).toContain(`${globalThis.location.origin}${FILE_PROXY_PREFIX}/`)
   })
 })

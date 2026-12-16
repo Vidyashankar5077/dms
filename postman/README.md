@@ -23,9 +23,18 @@ and tests added.
 5. **3. Error cases** shows how the API reports failures (HTTP 200 with `status: false`, and HTTP 401
    without a token).
 
-If **Validate OTP** cannot find the token, open the response and set the collection variable
-`tokenPath` to its dotted path (for example `data.token`). The same value goes into the front end's
-`VITE_VALIDATE_OTP_TOKEN_PATH`.
+## Verified against the live API (2026-12-16)
+
+| Request | Real response |
+|---|---|
+| Validate OTP | `{ status: true, data: { token, user_id, user_name, roles } }`: token at `data.token` (collection variable `tokenPath`) |
+| Document Tags | `{ status: true, data: [{ id, label }] }` |
+| Search | `{ status: true, data: [row], recordsTotal, recordsFiltered }`; a row has `document_id`, `major_head`, `minor_head`, `file_url`, `document_date`, `document_remarks`, `upload_time`, `uploaded_by`, `total_count` |
+
+* **Dates:** upload `document_date` is `DD-MM-YYYY`; search `from_date` / `to_date` must be
+  `YYYY-MM-DD` (`DD-MM-YYYY` matches nothing).
+* `file_url` is a pre-signed S3 link, valid for 30 minutes; it opens in a browser tab without the token.
+* Upload File was not sent to the real API: there is no delete endpoint to remove a test document.
 
 ## Structure
 

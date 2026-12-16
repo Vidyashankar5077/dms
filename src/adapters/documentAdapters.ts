@@ -28,11 +28,10 @@ export function adaptSaveDocumentResponse(raw: unknown): SaveDocumentResult {
 }
 
 /**
- * CANDIDATE shapes for POST /documentTags (UNVERIFIED, assumption A-15):
- *   - a top-level array, or the same array under `data`
- *   - items are plain strings, or objects with a string `tag_name`
- *     (`tag_name` is the key the same API uses for tags in requests).
- * See `tagsResponseSchema`.
+ * POST /documentTags. Verified against the live API (2026-12-16):
+ * `{ status: true, data: [{ id: "2024", label: "2024" }, ...] }`, including one blank
+ * `{ id: "", label: "" }` entry, which is dropped here. A bare array, plain strings and
+ * `{ tag_name }` items are still accepted. See `tagsResponseSchema`.
  */
 export function adaptTagsResponse(raw: unknown): string[] {
   const list = parseResponse(tagsResponseSchema, raw, 'Tag suggestions came back in an unrecognised format.')
@@ -40,7 +39,7 @@ export function adaptTagsResponse(raw: unknown): string[] {
   const names: string[] = []
   const seen = new Set<string>()
   for (const item of list) {
-    const name = (typeof item === 'string' ? item : item.tag_name).trim()
+    const name = item.trim()
     const key = name.toLowerCase()
     if (name && !seen.has(key)) {
       seen.add(key)

@@ -1,6 +1,8 @@
 # API Integration Documentation — Allsoft DMS
 
-Status: **Phase 0 (pre-implementation)**. Last verified: 2026-12-15.
+Status: written in Phase 0 and extended per phase. Last verified: **2026-12-16, against the live API
+with a registered number**: see [§17](#17-live-api-verification-2026-12-16), which supersedes the
+assumptions and "unknown" markers in the earlier sections where they disagree.
 
 Sources of truth:
 1. `Frontend_Assignment_React_DMS.pdf`
@@ -271,32 +273,32 @@ These must **not** be treated as confirmed. Each gets a `// ASSUMPTION(A-n)` mar
 
 | ID | Assumption | Where it is isolated | Verify in |
 |---|---|---|---|
-| A-1 | `validateOTP` success body exposes the token under a discoverable key. | `adaptValidateOtpResponse` | Phase 2 |
-| A-2 | A successful `generateOTP` has `status: true`. | `adaptGenerateOtpResponse` | Phase 2 |
+| A-1 | `validateOTP` success body exposes the token under a discoverable key. | `adaptValidateOtpResponse` | Phase 2; ✅ verified: `data.token` (§17) |
+| A-2 | A successful `generateOTP` has `status: true`. | `adaptGenerateOtpResponse` | Phase 2; ✅ verified (§17) |
 | A-3 | `status: false` in an HTTP-200 body is always a failure. | Axios interceptor | Phase 2 (observed for 2 endpoints only) |
 | A-4 | The 401 body shape applies to all authenticated endpoints. | Axios interceptor | Phase 2 |
-| A-5 | `document_date` and search `from_date`/`to_date` use `DD-MM-YYYY`. | `utils/date.ts` | Phase 3 and 4 |
+| A-5 | `document_date` and search `from_date`/`to_date` use `DD-MM-YYYY`. | `utils/date.ts` | Phase 3 and 4; ⚠️ half wrong: upload `DD-MM-YYYY` kept; search filters need `YYYY-MM-DD` (fixed, §17) |
 | A-6 | `major_head` accepts `Personal` / `Professional`. | `constants/heads.ts` | Phase 3 |
 | A-7 | `minor_head` accepts the static values we ship. | `constants/heads.ts` | Phase 3 |
-| A-8 | `user_id` can be derived from the session. | `buildUploadPayload` | Phase 3 |
+| A-8 | `user_id` can be derived from the session. | `buildUploadPayload` | Phase 3; ❓ still open: `validateOTP` returns `user_id` and `user_name` (§17) |
 | A-9 | Strict JSON in the `data` form field is accepted (the Postman sample is not strict JSON). | `buildUploadFormData` | Phase 3 |
-| A-10 | `start` is a row offset and `length` is the page size. | `buildSearchRequest` | Phase 4 |
-| A-11 | Empty strings and an empty `tags` array mean "no filter". | `buildSearchRequest` | Phase 4 |
+| A-10 | `start` is a row offset and `length` is the page size. | `buildSearchRequest` | Phase 4; ✅ verified (§17) |
+| A-11 | Empty strings and an empty `tags` array mean "no filter". | `buildSearchRequest` | Phase 4; ✅ verified (§17) |
 | A-12 | Multiple tags in a search combine in a way we can describe in the UI. | UI copy only. Do not claim AND or OR. | Phase 4 |
-| A-13 | Search rows contain a usable file URL and MIME type or extension. | `adaptSearchRow` | Phase 2 (probe), Phase 5 |
-| A-14 | The file host allows cross-origin `fetch` (needed for the ZIP). | `zip.worker.ts` | Phase 5/6 |
+| A-13 | Search rows contain a usable file URL and MIME type or extension. | `adaptSearchRow` | Phase 2 (probe), Phase 5; ⚠️ URL yes (`file_url`), no MIME or file name (§17) |
+| A-14 | The file host allows cross-origin `fetch` (needed for the ZIP). | `zip.worker.ts` | Phase 5/6; ❌ wrong: no CORS; same-origin proxy added (§17) |
 | A-15 | `documentTags` supports partial matching on `term`. | `useTagSuggestions` | Phase 3 |
-| A-16 | The server returns a total count that enables pagination. | `adaptSearchResponse` | Phase 4 |
-| A-17 | Large `length` values (≥1000) are accepted. | `useAllResults` | Phase 6 |
+| A-16 | The server returns a total count that enables pagination. | `adaptSearchResponse` | Phase 4; ✅ verified: `recordsFiltered`/`recordsTotal` (§17) |
+| A-17 | Large `length` values (≥1000) are accepted. | `useAllResults` | Phase 6; ✅ `length` 1000 accepted (§17) |
 | A-18 | Tokens do not expire during a session. | Auth context (401 handling covers it regardless). | Phase 2 |
 | A-19 | Uploaded documents appear in search immediately after upload. | Upload invalidation strategy | Phase 3 |
 | A-20 | Server enforces its own file size limit. The client uses a conservative cap (⚠️ value TBD). | `schemas/upload.ts` | Phase 3 |
-| A-21 | Search rows are objects. | `adaptSearchResponse` | Phase 4 |
-| A-22 | Row field names echo the upload request keys (`major_head`, `minor_head`, `document_date`, `document_remarks`, `tags[{tag_name}]`, `user_id`/`uploaded_by`). Id, file name and file URL key names are unknown and left unmapped. | `ROW_FIELD_KEYS` | Phase 4 |
-| A-23 | The envelope is `{ data: [...] }` (or a bare array); the total is DataTables-style `recordsFiltered` then `recordsTotal`, and may be absent. | `adaptSearchResponse` | Phase 4 |
-| A-24 | An all-empty request lists every document the token can see (it is the Postman default). | `useDocumentSearch` | Phase 4 |
-| A-25 | A search row carries a usable http(s) file URL in a top-level field (name unknown; set `VITE_SEARCH_FILE_URL_KEY`). | `getFileSource` | Phase 5 |
-| A-26 | The file host answers a plain cross-origin `GET` (CORS) without the `token` header or cookies. Not verified; failures are reported with the cause that can be told apart. | `loadFile`, `zip.worker.ts` | Phase 5 |
+| A-21 | Search rows are objects. | `adaptSearchResponse` | Phase 4; ✅ verified (§17) |
+| A-22 | Row field names echo the upload request keys (`major_head`, `minor_head`, `document_date`, `document_remarks`, `tags[{tag_name}]`, `user_id`/`uploaded_by`). Id, file name and file URL key names are unknown and left unmapped. | `ROW_FIELD_KEYS` | Phase 4; ⚠️ mostly: no `tags` in rows; id `document_id`, URL `file_url`, no name (§17) |
+| A-23 | The envelope is `{ data: [...] }` (or a bare array); the total is DataTables-style `recordsFiltered` then `recordsTotal`, and may be absent. | `adaptSearchResponse` | Phase 4; ✅ verified (§17) |
+| A-24 | An all-empty request lists every document the token can see (it is the Postman default). | `useDocumentSearch` | Phase 4; ✅ verified: 365 rows (§17) |
+| A-25 | A search row carries a usable http(s) file URL in a top-level field (name unknown; set `VITE_SEARCH_FILE_URL_KEY`). | `getFileSource` | Phase 5; ✅ verified: `file_url` (§17) |
+| A-26 | The file host answers a plain cross-origin `GET` (CORS) without the `token` header or cookies. Not verified; failures are reported with the cause that can be told apart. | `loadFile`, `zip.worker.ts` | Phase 5; ❌ wrong: no CORS; proxied (§17) |
 | A-27 | Fetched bytes are the document itself (PDF or image). Type is taken from the bytes, not the URL, name or Content-Type. | `detectFileFromBytes` | Phase 5 |
 | A-28 | The server accepts `length` up to 100 (the client never sends more; pages above 100 rows are split into several requests). The real maximum is unknown. | `API_MAX_LENGTH`, `splitSearchRequest` | Phase 6 |
 | A-29 | Row order returned by the server is stable enough to concatenate consecutive `start`/`length` chunks into one page, and is replayed as received from the offline cache. | `mergeSearchPages`, `searchCache` | Phase 6 |
@@ -574,3 +576,75 @@ Upstream (Groq) text is never echoed. Request and response schemas are shared in
 - **A-32.** Whether several `tags` combine as AND or OR is unknown; the UI says so when a sentence has more than one.
 - **A-33.** The `token` header sent to `/api/nl-search` is only a "signed-in" signal for rate limiting; it is not verified.
 - **A-34.** Rate limiting is per function instance (in memory), so it limits abuse but is not a hard global quota.
+
+## 17. Live API verification (2026-12-16)
+
+Done with the user's registered mobile number, OTP from SMS, via curl (the same requests as the
+Postman collection in `postman/`). Values below are masked or shortened; the token was not stored.
+**No document was uploaded** to the real API: there is no delete endpoint, so a test document could
+not be removed again.
+
+### 17.1 Observed responses
+
+| Endpoint | Real success body (shape) |
+|---|---|
+| `generateOTP` | `{ "status": true, "data": "OTP Sent on SMS and WhatsApp" }` |
+| `validateOTP` | `{ "status": true, "data": { "token": "<297 chars>", "user_id": "<17 chars>", "user_name": "<12 chars>", "roles": [{ "id": 1, "role": "…", "role_slug": "…", "home": "…" }] } }` |
+| `documentTags` (`term: ""`) | `{ "status": true, "data": [{ "id": "", "label": "" }, { "id": "2024", "label": "2024" }, …] }` (156 items, one blank) |
+| `searchDocumentEntry` | `{ "status": true, "data": [row, …], "recordsTotal": 365, "recordsFiltered": 365 }` |
+
+A search row:
+
+```json
+{
+  "document_id": 25,
+  "major_head": "Professional",
+  "minor_head": "IT",
+  "file_url": "https://allsoft-consulting.s3.ap-south-1.amazonaws.com/fileUploads/2024-02-26/<uuid>.jpg?X-Amz-Expires=1800&X-Amz-Algorithm=…&X-Amz-Signature=…",
+  "document_date": "2024-02-01T00:00:00",
+  "document_remarks": "test",
+  "upload_time": "2024-02-26T16:14:33",
+  "uploaded_by": "Sagar",
+  "total_count": 365
+}
+```
+
+### 17.2 Search filters
+
+| Request | Result |
+|---|---|
+| `major_head: "Professional"` | 99 of 365 |
+| `major_head: "Professional", minor_head: "IT"` | 24 |
+| `tags: [{ "tag_name": "2024" }]` | 63 |
+| `from_date: "01-02-2024", to_date: "12-02-2024"` (DD-MM-YYYY) | **0** |
+| `from_date: "2024-02-01", to_date: "2024-02-12"` (YYYY-MM-DD) | 32 |
+| `length: 1000` | all 365 rows in one response |
+
+### 17.3 Files
+
+* `file_url` is a pre-signed S3 URL, valid for 30 minutes (`X-Amz-Expires=1800`).
+* `GET` with an `Origin` header returns 200 but **no `Access-Control-Allow-Origin`**; the `OPTIONS`
+  preflight returns 403. A browser on the Vercel origin therefore cannot read the bytes.
+* `Content-Type` is not reliable (`image/jpg` for a PNG); the app decides the type from the bytes.
+* Without the signature the bucket answers 403.
+
+### 17.4 Changes made from these findings
+
+| Finding | Change |
+|---|---|
+| Tags are `{ id, label }` | `tagItemSchema` (`src/schemas/api/responses.ts`) accepts `{ label }` as well as strings and `{ tag_name }`, and reduces each item to its name; blank labels are dropped |
+| Search dates are `YYYY-MM-DD` | `formatSearchDate` (`src/utils/date.ts`) for `from_date`/`to_date`, request schema updated; upload `document_date` stays `DD-MM-YYYY` (the Postman example; stored dates match it) |
+| Files have no CORS | `proxiedFileUrl` (`src/services/fileSource.ts`) rewrites URLs on the bucket to `/file-proxy/…` on the app origin; `vercel.json` and `vite.config.ts` forward that prefix to the bucket, signature unchanged. Checked locally through `vite preview`: three real files (JPEG and PNG) came back byte-for-byte; an unsigned path gave 403 |
+| Expired links give 403 | The 401/403 file error now says links expire 30 minutes after a search and asks to search again |
+| Token location | `VITE_VALIDATE_OTP_TOKEN_PATH=data.token` (configuration, no code change) |
+| Row keys | `VITE_SEARCH_ID_KEY=document_id`, `VITE_SEARCH_FILE_URL_KEY=file_url`; no file-name key exists, the name comes from the URL |
+
+### 17.5 Still open
+
+* **Upload against the real API** has not been sent (see above), so the `saveDocumentEntry` success
+  body and whether `user_id` should be the mobile number (current), `data.user_id` or
+  `data.user_name` are unconfirmed.
+* The Vercel rewrite to S3 has been checked only through the equivalent Vite proxy; check one
+  preview on the deployed site.
+* Rows carry no tags, so the results table cannot show them.
+* Delete: no endpoint.

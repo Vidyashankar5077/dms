@@ -1,5 +1,6 @@
 import type { DocumentRecord } from '@/adapters/searchAdapters'
 import { env } from '@/config/env'
+import { FILE_PROXY_HOST, FILE_PROXY_PREFIX } from '@/constants/fileProxy'
 import { demoExtensionFor, demoKindFor, demoSpecFor, type DemoKind, type DemoSpec } from '@/demo/demoFiles'
 import { fileNameFromUrl, sanitizeFileName } from '@/utils/fileName'
 
@@ -53,6 +54,17 @@ export function resolveFileUrl(raw: string | undefined, baseUrl: string | undefi
   }
 }
 
+/**
+ * Routes a URL on the document bucket through the app's own origin (see `constants/fileProxy`),
+ * so the browser may read the bytes. Every other URL is returned unchanged.
+ */
+export function proxiedFileUrl(url: string, origin: string | undefined = globalThis.location?.origin): string {
+  if (!origin) return url
+  const parsed = new URL(url)
+  if (parsed.protocol !== 'https:' || parsed.hostname !== FILE_PROXY_HOST || parsed.port !== '') return url
+  return `${origin}${FILE_PROXY_PREFIX}${parsed.pathname}${parsed.search}`
+}
+
 export interface FileSourceOptions {
   demoEnabled: boolean
   baseUrl?: string | undefined
@@ -70,7 +82,7 @@ export function getFileSource(
   const resolved = resolveFileUrl(row.fileUrl, baseUrl)
   if (resolved.ok) {
     const fileName = sanitizeFileName(row.fileName ?? fileNameFromUrl(resolved.url) ?? rowTitle(row))
-    return { kind: 'remote', url: resolved.url, fileName }
+    return { kind: 'remote', url: proxiedFileUrl(resolved.url), fileName }
   }
   if (demoEnabled) {
     const spec = demoSpecFor(row)

@@ -57,9 +57,10 @@ describe('field schemas', () => {
     }
   })
 
-  it('rowTagsSchema accepts strings and { tag_name } objects, drops blanks, and rejects other shapes', () => {
+  it('rowTagsSchema accepts strings, { tag_name } and { id, label } objects, drops blanks, and rejects other shapes', () => {
     expect(rowTagsSchema.parse(['a', ' b ', ''])).toEqual(['a', 'b'])
     expect(rowTagsSchema.parse([{ tag_name: 'x', extra: 1 }])).toEqual(['x'])
+    expect(rowTagsSchema.parse([{ id: 'y', label: 'y' }, { id: '', label: '' }])).toEqual(['y'])
     expect(rowTagsSchema.parse(undefined)).toEqual([])
     expect(rowTagsSchema.parse('')).toEqual([])
     for (const bad of ['RMC,Q1', [{ name: 'x' }], [1], [null], { tag_name: 'x' }, null]) {
@@ -67,9 +68,10 @@ describe('field schemas', () => {
     }
   })
 
-  it('tagsResponseSchema accepts the candidate layouts only', () => {
+  it('tagsResponseSchema accepts the real layout and the fallbacks only, reduced to names', () => {
+    expect(tagsResponseSchema.parse({ status: true, data: [{ id: '2024', label: '2024' }] })).toEqual(['2024'])
     expect(tagsResponseSchema.parse(['a'])).toEqual(['a'])
-    expect(tagsResponseSchema.parse({ data: [{ tag_name: 'a' }] })).toEqual([{ tag_name: 'a' }])
+    expect(tagsResponseSchema.parse({ data: [{ tag_name: 'a' }] })).toEqual(['a'])
     for (const bad of [null, {}, { data: 'x' }, [{ id: 1 }], 'x']) {
       expect(tagsResponseSchema.safeParse(bad).success).toBe(false)
     }
@@ -101,13 +103,14 @@ describe('request schemas', () => {
 
   it('accept the Postman default body', () => {
     expect(searchRequestSchema.safeParse(valid).success).toBe(true)
+    expect(searchRequestSchema.safeParse({ ...valid, from_date: '2024-02-01', to_date: '2024-02-12' }).success).toBe(true)
     expect(searchApiRequestSchema.safeParse(valid).success).toBe(true)
   })
 
   it('reject malformed dates, negative or fractional offsets, empty tag names and unknown lengths', () => {
     for (const bad of [
-      { ...valid, from_date: '2024-01-01' },
-      { ...valid, to_date: '1-1-2024' },
+      { ...valid, from_date: '01-01-2024' },
+      { ...valid, to_date: '2024-1-1' },
       { ...valid, start: -1 },
       { ...valid, start: 1.5 },
       { ...valid, tags: [{ tag_name: '' }] },

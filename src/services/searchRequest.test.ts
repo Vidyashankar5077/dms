@@ -36,8 +36,8 @@ describe('buildSearchRequest', () => {
     expect(request).toMatchObject({
       major_head: 'Professional',
       minor_head: 'Accounts',
-      from_date: '05-01-2024',
-      to_date: '31-12-2024',
+      from_date: '2024-01-05',
+      to_date: '2024-12-31',
       tags: [{ tag_name: 'RMC' }, { tag_name: 'Q1' }],
       uploaded_by: '',
       search: { value: 'invoice' },

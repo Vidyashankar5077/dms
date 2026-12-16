@@ -1,14 +1,25 @@
 import { format, isValid, parse, parseISO } from 'date-fns'
 
 /**
- * Date format used by the API: `DD-MM-YYYY`.
- * ASSUMPTION A-5: inferred from the single Postman example ("12-02-2024");
- * not stated as a rule. Isolated here so it can be changed in one place.
+ * Date format of the upload's `document_date`: `DD-MM-YYYY`, as in the Postman example
+ * ("12-02-2024"). Consistent with the live API (2026-12-16): stored documents come back with
+ * dates such as `2024-02-12T00:00:00` for that kind of input.
  */
 export const API_DATE_FORMAT = 'dd-MM-yyyy'
 
 export function formatApiDate(date: Date): string {
   return format(date, API_DATE_FORMAT)
+}
+
+/**
+ * Date format of the search filters `from_date` / `to_date`: `YYYY-MM-DD`.
+ * Verified against the live API (2026-12-16): the same range sent as DD-MM-YYYY matched no
+ * documents, while YYYY-MM-DD returned the expected ones.
+ */
+export const SEARCH_DATE_FORMAT = 'yyyy-MM-dd'
+
+export function formatSearchDate(date: Date): string {
+  return format(date, SEARCH_DATE_FORMAT)
 }
 
 /** Date format kept in the page URL (sortable and unambiguous, unlike the API's DD-MM-YYYY). */

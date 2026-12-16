@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { formatApiDate, formatDocumentDate, fromUrlDate, toUrlDate } from './date'
+import { formatApiDate, formatDocumentDate, formatSearchDate, fromUrlDate, toUrlDate } from './date'
 
 describe('date helpers', () => {
-  it('formats the API date as DD-MM-YYYY', () => {
+  it('formats the upload date as DD-MM-YYYY', () => {
     expect(formatApiDate(new Date(2024, 1, 12))).toBe('12-02-2024')
+  })
+
+  it('formats the search filter date as YYYY-MM-DD', () => {
+    expect(formatSearchDate(new Date(2024, 1, 2))).toBe('2024-02-02')
   })
 
   it('round-trips URL dates in local time', () => {

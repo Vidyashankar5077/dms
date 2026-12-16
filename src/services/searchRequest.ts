@@ -6,7 +6,7 @@ import {
   type SearchRequest,
 } from '@/schemas/api/search'
 import type { SearchFormValues } from '@/schemas/search'
-import { formatApiDate } from '@/utils/date'
+import { formatSearchDate } from '@/utils/date'
 import { pageToStart } from '@/utils/pagination'
 
 /**
@@ -21,8 +21,8 @@ export function buildSearchRequest(
   return searchRequestSchema.parse({
     major_head: filters.majorHead,
     minor_head: filters.minorHead,
-    from_date: filters.fromDate ? formatApiDate(filters.fromDate) : '',
-    to_date: filters.toDate ? formatApiDate(filters.toDate) : '',
+    from_date: filters.fromDate ? formatSearchDate(filters.fromDate) : '',
+    to_date: filters.toDate ? formatSearchDate(filters.toDate) : '',
     tags: filters.tags.map((tag) => ({ tag_name: tag })),
     // Empty unless the user typed an uploader in "More filters"; the key itself is the existing one.
     uploaded_by: filters.uploadedBy.trim(),

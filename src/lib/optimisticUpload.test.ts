@@ -76,10 +76,11 @@ describe('requestWouldInclude', () => {
   })
 
   it('respects the date range, inclusively', () => {
-    expect(requestWouldInclude(request({ from_date: '12-02-2024', to_date: '12-02-2024' }), row)).toBe(true)
-    expect(requestWouldInclude(request({ from_date: '13-02-2024' }), row)).toBe(false)
-    expect(requestWouldInclude(request({ to_date: '11-02-2024' }), row)).toBe(false)
-    expect(requestWouldInclude(request({ from_date: '01-01-2024', to_date: '31-12-2024' }), row)).toBe(true)
+    // Filters are YYYY-MM-DD (search format); the pending row's date is DD-MM-YYYY (upload format).
+    expect(requestWouldInclude(request({ from_date: '2024-02-12', to_date: '2024-02-12' }), row)).toBe(true)
+    expect(requestWouldInclude(request({ from_date: '2024-02-13' }), row)).toBe(false)
+    expect(requestWouldInclude(request({ to_date: '2024-02-11' }), row)).toBe(false)
+    expect(requestWouldInclude(request({ from_date: '2024-01-01', to_date: '2024-12-31' }), row)).toBe(true)
   })
 })
 

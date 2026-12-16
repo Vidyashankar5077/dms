@@ -1,14 +1,15 @@
 # Assignment compliance report
 
 Checked against *Front-End Developer Assignment: Document Management System Interface* (PDF, 5 pages),
-on 2026-12-15. **Status key:** ✅ done and verified · ⚠️ done, with a limitation caused by the backend or
+on 2026-12-15, and re-checked against the **live API with a registered number on 2026-12-16**. **Status key:** ✅ done and verified · ⚠️ done, with a limitation caused by the backend or
 by something not yet verifiable · ❌ not done.
 
-**How things were verified.** "Unit" means an automated Vitest test (54 files, 564 tests, all passing on 2026-12-16).
+**How things were verified.** "Unit" means an automated Vitest test (55 files, 571 tests, all passing on 2026-12-16).
 "Browser" means exercised by hand in Chrome against a **production build served with the
 `vercel.json` headers**, a mock of the five endpoints (`scripts/mock-api.mjs`-style, invented response
-bodies) and the real browser IndexedDB. **Nothing below was verified against a successful response
-from the real Allsoft backend**, because that needs a registered mobile number and OTP.
+bodies) and the real browser IndexedDB. "Live" means checked with curl against the real Allsoft API
+on 2026-12-16 (login, tags, search filters, files); details in `docs/API_INTEGRATION_DOCUMENTATION.md` §17.
+Uploading to the real API was **not** tried, because a test document could not be deleted again.
 
 ## Section 1: Project setup
 
@@ -21,7 +22,7 @@ from the real Allsoft backend**, because that needs a registered mobile number a
 
 | Req | Status | Evidence |
 |---|---|---|
-| 2.1 OTP login; token from OTP validation sent on later requests | ⚠️ | Two-step flow built; token sent in the `token` header on every request (unit + browser). **The real `validateOTP` success body is unobserved, so sign-in fails closed until `VITE_VALIDATE_OTP_TOKEN_PATH` is set.** Browser-verified end to end only against the mock (`data.token`); real failures verified by live probes (unregistered number, wrong OTP) |
+| 2.1 OTP login; token from OTP validation sent on later requests | ✅ | Two-step flow; token sent in the `token` header on every request. Live: real OTP accepted, token found at `data.token`, and authenticated tags/search calls succeeded with it. Requires `VITE_VALIDATE_OTP_TOKEN_PATH=data.token` in the deployment |
 | 2.2 Mobile number is your own | n/a (data) | Entered at runtime; nothing hard-coded |
 | 2.3 Static admin user-creation form (username, password) | ✅ | `/admin/users`; Zod-validated; nothing is sent (no endpoint exists); labelled as a demonstration |
 
@@ -32,7 +33,7 @@ from the real Allsoft backend**, because that needs a registered mobile number a
 | 3.1.1 Date picker | ✅ | Unit + browser |
 | 3.1.2 Personal / Professional (`major_head`) | ✅ | Unit + browser; request body checked on the mock server |
 | 3.1.3 Dynamic second dropdown (`minor_head`) | ⚠️ | Names for Personal, departments for Professional, as in the brief. Static, configurable data because the API has no master-data endpoint |
-| 3.1.4 Tag chips; reuse existing tags; new tags saved automatically | ⚠️ | Chips, debounced suggestions from `/documentTags`, new tags sent with the document (browser: `finance` + new `e2e-newtag` arrived as `tags:[{tag_name}]`). The real `documentTags` response is unobserved (adapter accepts an array or `{data: []}` of strings or `{tag_name}`) |
+| 3.1.4 Tag chips; reuse existing tags; new tags saved automatically | ✅ | Chips, debounced suggestions from `/documentTags`, new tags sent with the document (browser: `finance` + new `e2e-newtag` arrived as `tags:[{tag_name}]`). Live: the real response is `{ data: [{ id, label }] }` (156 tags); the adapter was fixed to read it |
 | 3.1.5 Remarks | ✅ | Unit + browser |
 | 3.1.6 Only image and PDF | ✅ | Declared type, size, **and magic bytes**. Browser-checked: renamed text file, `.exe`, SVG, 11 MB and empty file each rejected with a specific message |
 
@@ -42,17 +43,17 @@ from the real Allsoft backend**, because that needs a registered mobile number a
 |---|---|---|
 | 4.1.1 Category dropdowns | ✅ | Category and name/department; unit + browser |
 | 4.1.2 Tags | ✅ | Autocomplete chips; browser-checked filtering |
-| 4.1.3 From / To date | ✅ | `DD-MM-YYYY` in the request (assumption A-5); unit |
+| 4.1.3 From / To date | ✅ | Live: the API filters by `YYYY-MM-DD` (the same range as `DD-MM-YYYY` returned 0 rows); the request was fixed accordingly. Unit |
 | Pagination | ✅ | `start`/`length`; browser: page 3 of 25 = rows 51–75, last page, past-the-end page, 150-row category filter, empty result |
-| Real search response | ⚠️ | Unobserved; adapter fails closed and shows the structure |
+| Real search response | ✅ | Live: `{ data, recordsTotal, recordsFiltered }`; category, tag and date filters and paging checked. Rows carry no tags, so the Tags column is empty for real data |
 
 ## Section 5: Preview and download
 
 | Req | Status | Evidence |
 |---|---|---|
-| 5.1 Results with preview / download | ⚠️ | Built. Needs a file URL from the search row, whose field name is unknown (set `VITE_SEARCH_FILE_URL_KEY`); the API has no download endpoint |
+| 5.1 Results with preview / download | ✅ | Live: rows carry `file_url`, a 30-minute pre-signed S3 URL on a bucket **without CORS**. Files are read through the same-origin `/file-proxy` (Vercel rewrite; Vite proxy locally); three real files fetched byte-for-byte through `vite preview`. Needs `VITE_SEARCH_FILE_URL_KEY=file_url`. ⚠️ Not yet checked on the deployed site |
 | 5.2 Preview PDF and images; message for unsupported types | ✅ | Browser (production CSP): PDF in the browser viewer and PNG rendered from blobs with no CSP violations; unsupported types show a message (unit). Type decided from bytes |
-| 5.3 Download one file; download all as ZIP | ✅ / ⚠️ | Browser: single download produced `Invoice 1.pdf` (valid PDF); 4-file ZIP produced with the right 4 entries. Same limitation on the file URL as 5.1. A labelled demo-files fallback exists for when rows have no file URL |
+| 5.3 Download one file; download all as ZIP | ✅ | Browser: single download produced `Invoice 1.pdf` (valid PDF); 4-file ZIP produced with the right 4 entries. Real files go through the same proxy as 5.1. A labelled demo-files fallback exists for when rows have no file URL |
 
 ## Section 6: Advanced performance, architecture and resilience (mandatory)
 
@@ -104,7 +105,11 @@ Caveats: the API has no upload-date filter, so "uploaded last week" matches the 
 
 ## Open risks, in order of importance
 
-1. **Sign-in on the deployed site cannot succeed until the real `validateOTP` body is known** and `VITE_VALIDATE_OTP_TOKEN_PATH` is set. One real login would settle this and the next two items.
-2. **Preview/download/ZIP need the real search response** (file URL field), and whether the file host allows cross-origin reads from the Vercel origin and accepts requests without the `token` header.
-3. **Maximum `length`** the search endpoint accepts is unknown; the client therefore requests at most 100 rows at a time.
-4. The production Content-Security-Policy was verified only on a local server; check the browser console on the real deployment.
+1. **Deployment settings:** `VITE_VALIDATE_OTP_TOKEN_PATH=data.token`, `VITE_SEARCH_ID_KEY=document_id` and
+   `VITE_SEARCH_FILE_URL_KEY=file_url` must be set in Vercel, followed by a redeploy.
+2. **File proxy on Vercel** was checked only through the equivalent Vite proxy; open one preview on the
+   deployed site.
+3. **Upload against the real API** was not sent (no way to delete a test document), so the success body and
+   the expected `user_id` (mobile number today; `validateOTP` also returns `user_id` and `user_name`) are
+   unconfirmed.
+4. **Delete** has no endpoint.

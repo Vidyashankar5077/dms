@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { API_MAX_LENGTH, MAX_PAGE_SIZE } from '@/constants/search'
 
-const dateParam = z.string().regex(/^(\d{2}-\d{2}-\d{4})?$/)
+/** YYYY-MM-DD or empty: the format the search endpoint filters by (verified 2026-12-16). */
+const dateParam = z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/)
 
 const searchRequestShape = {
   major_head: z.string(),
   minor_head: z.string(),
-  /** DD-MM-YYYY or empty (assumption A-5). */
+  /** YYYY-MM-DD or empty. */
   from_date: dateParam,
   to_date: dateParam,
   tags: z.array(z.object({ tag_name: z.string().min(1) })),

@@ -21,7 +21,7 @@ export function httpFileError(status: number): FileAccessError {
   if (status === 401 || status === 403) {
     return new FileAccessError(
       'unauthorized',
-      `The file server refused access (HTTP ${status}). It may require the sign-in token, which is not verified for file requests.`,
+      `The file server refused access (HTTP ${status}). File links expire 30 minutes after a search: search again to get a fresh link.`,
       status,
     )
   }

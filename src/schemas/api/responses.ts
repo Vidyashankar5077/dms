@@ -40,15 +40,24 @@ export const searchEnvelopeSchema = z.union([
 
 export const searchRowSchema = objectBodySchema
 
-/** A tag as the API writes it in requests (`{ tag_name }`) or a plain string. */
-export const tagItemSchema = z.union([z.string(), z.looseObject({ tag_name: z.string() })])
+/**
+ * One tag, reduced to its name. Accepted forms:
+ *   - `{ id, label }`: what POST /documentTags really returns (verified against the live API, 2026-12-16);
+ *   - `{ tag_name }`: the shape the API uses for tags in requests;
+ *   - a plain string.
+ */
+export const tagItemSchema = z.union([
+  z.string(),
+  z.looseObject({ tag_name: z.string() }).transform((item) => item.tag_name),
+  z.looseObject({ label: z.string() }).transform((item) => item.label),
+])
 
 /** A row's tag list; a missing list is fine and means "no tags". */
 export const rowTagsSchema = z
   .union([z.undefined(), z.literal(''), z.array(tagItemSchema)])
   .transform((value) =>
     (value === undefined || value === '' ? [] : value)
-      .map((item) => (typeof item === 'string' ? item : item.tag_name).trim())
+      .map((name) => name.trim())
       .filter((name) => name !== ''),
   )
 
@@ -59,7 +68,7 @@ export const textFieldSchema = z
   .transform((value) => (value === '' ? undefined : value))
   .catch(undefined)
 
-/** POST /documentTags candidate shapes (assumption A-15). */
+/** POST /documentTags: `{ status, data: [{ id, label }] }` (verified 2026-12-16); a bare array is also accepted. */
 export const tagsResponseSchema = z.union([
   z.array(tagItemSchema),
   z.looseObject({ data: z.array(tagItemSchema) }).transform((body) => body.data),
