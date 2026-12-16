@@ -135,7 +135,7 @@ describe('demo files (labelled stand-ins)', () => {
     const user = userEvent.setup()
     const requests = install(totalRows)
     renderPage()
-    await screen.findByText('Invoice 1')
+    await screen.findByText(`Invoice ${totalRows}`) // newest first: the last-numbered document is the top row
     await user.click(button('Use demo files'))
     return { user, requests }
   }
@@ -180,7 +180,7 @@ describe('demo files (labelled stand-ins)', () => {
 
   it('steps through the page with Next and Previous', async () => {
     const { user } = await withDemo()
-    await user.click(button('Preview Invoice 1'))
+    await user.click(button('Preview Invoice 10')) // newest first: Invoice 10 is the first row of the page
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/1 of 10 on this page/)).toBeTruthy()
     expect((within(dialog).getByRole('button', { name: /Previous/ }) as HTMLButtonElement).disabled).toBe(true)
@@ -210,7 +210,8 @@ describe('demo files (labelled stand-ins)', () => {
 
     await screen.findByText('ZIP ready')
     const inputs = vi.mocked(startZipJob).mock.calls[0]?.[0] as ZipInput[]
-    expect(inputs.map((i) => i.name)).toEqual([2, 4].map((n) => `Demo Invoice ${n}.${demoExtensionFor(demoKindFor(`row-${n - 1}`))}`))
+    // Newest first: table rows 2 and 4 are Invoice 9 and Invoice 7.
+    expect(inputs.map((i) => i.name)).toEqual([9, 7].map((n) => `Demo Invoice ${n}.${demoExtensionFor(demoKindFor(`row-${n - 1}`))}`))
     expect(inputs.every((i) => i.source.kind === 'demo')).toBe(true)
     expect(vi.mocked(saveBlob).mock.calls[0]?.[1]).toMatch(/^selected-documents-\d{8}-\d{4}\.zip$/)
     expect(screen.getByText(/Demo mode: this ZIP contains generated stand-in files/)).toBeTruthy()
@@ -224,8 +225,8 @@ describe('demo files (labelled stand-ins)', () => {
     await screen.findByText('ZIP ready')
     const inputs = vi.mocked(startZipJob).mock.calls[0]?.[0] as ZipInput[]
     expect(inputs).toHaveLength(25)
-    // Visible page (size 10) plus one 100-row collection request.
-    expect(requests.at(-1)).toMatchObject({ start: 0, length: 100 })
+    // After the visible page: one request covering all 25 rows (the window is capped at the total).
+    expect(requests.at(-1)).toMatchObject({ start: 0, length: 25 })
   })
 
   it('reports files that could not be downloaded without failing the whole ZIP', async () => {
@@ -267,7 +268,8 @@ describe('demo files (labelled stand-ins)', () => {
     await user.click(button('Create ZIP'))
     await screen.findByText('ZIP ready')
     expect(zipInputs()).toHaveLength(450)
-    // 450 rows at 100 per request: 5 collection requests after the initial page load.
-    expect(requests.filter((r) => r.length === 100)).toHaveLength(5)
+    // 450 rows, read from the end in pages of 100: four full requests and a last one of 50.
+    expect(requests.filter((r) => r.length === 100)).toHaveLength(4)
+    expect(requests.filter((r) => r.length === 50)).toHaveLength(1)
   })
 })

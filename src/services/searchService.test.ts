@@ -60,26 +60,75 @@ function server(serverTotal: number | undefined, options: { failAtStart?: number
 
 const pageRequest = (page: number, size: number) => buildSearchRequest(EMPTY_FILTERS, page, size)
 
-describe('searchDocuments', () => {
-  it('sends one request for a page within the API maximum', async () => {
+describe('searchDocuments (newest upload first)', () => {
+  it('learns the total with a one-row probe, then reads the page from the END of the results', async () => {
     const s = server(500)
     const page = await searchDocuments(pageRequest(1, 100))
-    expect(s.requests).toHaveLength(1)
+    expect(s.requests.map((r) => [r.start, r.length])).toEqual([
+      [0, 1], // the probe
+      [400, 100], // the newest 100 of 500, counted from the oldest
+    ])
     expect(page.rows).toHaveLength(100)
+    expect(page.total).toBe(500)
+    // The server lists oldest-first, so the page is reversed: the newest document is the first row.
+    expect(page.rows[0]?.remarks).toBe('Doc 500')
+    expect(page.rows[99]?.remarks).toBe('Doc 401')
+  })
+
+  it('the next page continues backwards in time, and the last page holds the oldest documents', async () => {
+    server(250)
+    const second = await searchDocuments(pageRequest(2, 100))
+    expect(second.rows.map((r) => r.remarks)[0]).toBe('Doc 150')
+    expect(second.rows).toHaveLength(100)
+    const last = await searchDocuments(pageRequest(3, 100))
+    expect(last.rows).toHaveLength(50)
+    expect(last.rows[0]?.remarks).toBe('Doc 50')
+    expect(last.rows[49]?.remarks).toBe('Doc 1')
+  })
+
+  it('does not probe again when the caller already knows the total', async () => {
+    const s = server(500)
+    await searchDocuments(pageRequest(1, 100), undefined, { total: 500 })
+    expect(s.requests.map((r) => [r.start, r.length])).toEqual([[400, 100]])
+  })
+
+  it('orders a window by upload time, even when the server sent it out of order', async () => {
+    apiClient.defaults.adapter = async (config) => {
+      const request = JSON.parse(String(config.data)) as SearchApiRequest
+      const rows = [
+        { document_id: 2, upload_time: '2026-12-10T09:00:00', document_remarks: 'middle' },
+        { document_id: 3, upload_time: '2026-12-16T18:30:00', document_remarks: 'newest' },
+        { document_id: 1, upload_time: '2026-12-01T08:00:00', document_remarks: 'oldest' },
+      ].slice(request.start, request.start + request.length)
+      return { data: { data: rows, recordsFiltered: 3 }, status: 200, statusText: '', headers: {}, config }
+    }
+    const page = await searchDocuments(pageRequest(1, 10))
+    expect(page.rows.map((r) => r.remarks)).toEqual(['newest', 'middle', 'oldest'])
+  })
+
+  it('answers a page past the end with no rows but the total, without a second request', async () => {
+    const s = server(50)
+    const page = await searchDocuments(pageRequest(9, 100))
+    expect(page.rows).toEqual([])
+    expect(page.total).toBe(50)
+    expect(s.requests).toHaveLength(1) // only the probe
   })
 
   it('assembles a 1,000-row page from ten requests of at most 100, in order, without duplicates', async () => {
     const s = server(2500)
     const page = await searchDocuments(pageRequest(2, 1000))
 
-    expect(s.requests).toHaveLength(10)
-    expect(Math.max(...s.requests.map((r) => r.length))).toBe(100)
+    // The probe, then page 2 = documents 501–1500 counted from the oldest, in ten requests.
+    const chunks = s.requests.filter((r) => r.length > 1)
+    expect(s.requests).toHaveLength(11)
+    expect(chunks).toHaveLength(10)
+    expect(Math.max(...chunks.map((r) => r.length))).toBe(100)
+    expect(chunks.map((r) => r.start).sort((a, b) => a - b)).toEqual([500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400])
     expect(page.rows).toHaveLength(1000)
     expect(page.total).toBe(2500)
-    expect(page.rows[0]?.key).toBe('row-1000')
-    expect(page.rows[999]?.key).toBe('row-1999')
     expect(new Set(page.rows.map((r) => r.key)).size).toBe(1000)
-    expect(page.rows.map((r) => r.remarks)).toEqual(Array.from({ length: 1000 }, (_, i) => `Doc ${1001 + i}`))
+    // Newest first: Doc 1500 down to Doc 501, no gaps and no duplicates.
+    expect(page.rows.map((r) => r.remarks)).toEqual(Array.from({ length: 1000 }, (_, i) => `Doc ${1500 - i}`))
   })
 
   it('never runs more requests at once than the concurrency limit', async () => {
@@ -93,7 +142,9 @@ describe('searchDocuments', () => {
     const s = server(230)
     const page = await searchDocuments(pageRequest(1, 1000))
     expect(page.rows).toHaveLength(230)
-    expect(s.requests.map((r) => r.start).sort((a, b) => a - b)).toEqual([0, 100, 200])
+    // The probe (start 0, one row), then the three requests that cover all 230 rows.
+    expect(s.requests.map((r) => r.start).sort((a, b) => a - b)).toEqual([0, 0, 100, 200])
+    expect(s.requests.filter((r) => r.length > 1).map((r) => r.length).sort((a, b) => a - b)).toEqual([30, 100, 100])
   })
 
   it('stops at a short page when the server reports no total', async () => {
@@ -108,22 +159,21 @@ describe('searchDocuments', () => {
     const page = await searchDocuments(pageRequest(1, 500))
     expect(page.rows).toHaveLength(130)
     expect(page.total).toBeUndefined()
-    // First request is alone; the next batch holds the rest, and nothing further is sent after the short page.
-    expect(starts.sort((x, y) => x - y)).toEqual([0, 100, 200, 300, 400])
-  })
-
-  it('returns an empty page when the page is beyond the data', async () => {
-    server(50)
-    const page = await searchDocuments(pageRequest(9, 100))
-    expect(page.rows).toEqual([])
+    // Without a total the end cannot be located, so the server's own order is used (probe first, then the
+    // page from its start): the first request is alone, the next batch holds the rest, and nothing further
+    // is sent after the short page.
+    expect(starts[0]).toBe(0)
+    expect(starts.slice(1).sort((x, y) => x - y)).toEqual([0, 100, 200, 300, 400])
+    expect(page.rows[0]?.remarks).toBe('Doc 1') // server order, not reversed
   })
 
   it('fails the whole page, and cancels the sibling requests, if one request fails', async () => {
-    const s = server(5000, { failAtStart: 200, delayMs: 20 })
+    // Page 1 of 5,000 is rows 4000–4999: after the head request come batches of four; 4200 fails.
+    const s = server(5000, { failAtStart: 4200, delayMs: 20 })
     await expect(searchDocuments(pageRequest(1, 1000))).rejects.toMatchObject({ kind: 'network' })
     expect(s.aborted.length).toBeGreaterThan(0)
     // Requests after the failed batch were never sent.
-    expect(Math.max(...s.requests.map((r) => r.start))).toBeLessThan(500)
+    expect(Math.max(...s.requests.map((r) => r.start))).toBeLessThan(4500)
   })
 
   it('propagates an abort from the caller to every request', async () => {

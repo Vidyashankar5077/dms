@@ -84,27 +84,35 @@ describe('SearchPage', () => {
     renderPage()
 
     expect(await screen.findByText('Invoice 1')).toBeTruthy()
-    expect(requests).toEqual([
-      {
-        major_head: '',
-        minor_head: '',
-        from_date: '',
-        to_date: '',
-        tags: [],
-        uploaded_by: '',
-        start: 0,
-        length: 10,
-        filterId: '',
-        search: { value: '' },
-      },
-    ])
+    const postmanDefaults = {
+      major_head: '',
+      minor_head: '',
+      from_date: '',
+      to_date: '',
+      tags: [],
+      uploaded_by: '',
+      start: 0,
+      length: 10,
+      filterId: '',
+      search: { value: '' },
+    }
+    // A one-row probe learns the total (3); the page is then read from the end of the 3 rows.
+    expect(requests).toEqual([{ ...postmanDefaults, length: 1 }, { ...postmanDefaults, length: 3 }])
     expect(screen.getByText('3 documents found')).toBeTruthy()
     expect(screen.getAllByRole('row')).toHaveLength(4) // header + 3
+    // Newest first: the server lists oldest-first, so the page is reversed.
+    const order = screen.getAllByRole('row').slice(1).map((row) => /Invoice \d/.exec(row.textContent ?? '')?.[0])
+    expect(order).toEqual(['Invoice 3', 'Invoice 2', 'Invoice 1'])
   })
 
   it('shows loading skeletons while the request is in flight', async () => {
     let release: (value: unknown) => void = () => {}
-    install(() => new Promise((resolve) => (release = resolve)))
+    let held = false
+    install(() => {
+      if (held) return { data: makeRows(1), recordsFiltered: 1 } // the page request that follows the probe
+      held = true
+      return new Promise((resolve) => (release = resolve))
+    })
     renderPage()
 
     expect(await screen.findByRole('status', { name: 'Loading results' })).toBeTruthy()
@@ -118,13 +126,15 @@ describe('SearchPage', () => {
     renderPage('/search?q=audit&major=Professional&minor=HR&tag=RMC&from=2024-01-01&page=3&size=10')
 
     await screen.findByText('Invoice 21')
-    expect(requests[0]).toMatchObject({
+    expect(requests[0]).toMatchObject({ search: { value: 'audit' }, start: 0, length: 1 }) // the total probe
+    // Page 3 of 45 rows, newest first: rows 15–24 counted from the oldest.
+    expect(requests.at(-1)).toMatchObject({
       major_head: 'Professional',
       minor_head: 'HR',
       from_date: '2024-01-01',
       tags: [{ tag_name: 'RMC' }],
       search: { value: 'audit' },
-      start: 20,
+      start: 15,
       length: 10,
     })
     expect(searchBox().value).toBe('audit')
@@ -133,7 +143,7 @@ describe('SearchPage', () => {
 
   it('applies the typed search, returns to page 1 and records it in the URL', async () => {
     const user = userEvent.setup()
-    const requests = install(() => ({ data: makeRows(2), recordsFiltered: 2 }))
+    const requests = install((req) => ({ data: makeRows(2), recordsFiltered: req.search.value ? 2 : 12 }))
     renderPage('/search?page=2')
     await screen.findByText('Invoice 1')
 
@@ -147,22 +157,27 @@ describe('SearchPage', () => {
 
   it('pages with a row offset and changes the page size', async () => {
     const user = userEvent.setup()
-    const requests = install((req) => ({ data: makeRows(10, req.start), recordsFiltered: 95 }))
+    // A server holding 95 documents, oldest first (Invoice 1 … Invoice 95).
+    const requests = install((req) => ({
+      data: makeRows(Math.max(0, Math.min(req.length, 95 - req.start)), req.start),
+      recordsFiltered: 95,
+    }))
     renderPage()
-    await screen.findByText('Invoice 1')
+    await screen.findByText('Invoice 95') // newest first
     expect(screen.getByText('Showing 1–10 of 95')).toBeTruthy()
+    expect(requests.at(-1)).toMatchObject({ start: 85, length: 10 })
 
     await user.click(screen.getByRole('button', { name: 'Next page' }))
-    await screen.findByText('Invoice 11')
-    expect(requests.at(-1)).toMatchObject({ start: 10, length: 10 })
+    await screen.findByText('Invoice 85')
+    expect(requests.at(-1)).toMatchObject({ start: 75, length: 10 })
 
     await user.click(screen.getByRole('button', { name: 'Last page' }))
-    await screen.findByText('Invoice 91')
-    expect(requests.at(-1)).toMatchObject({ start: 90 })
+    await screen.findByText('Invoice 5') // the oldest five documents
+    expect(requests.at(-1)).toMatchObject({ start: 0, length: 5 })
     expect(button('Next page').disabled).toBe(true)
 
     await user.click(screen.getByRole('button', { name: 'First page' }))
-    await screen.findByText('Invoice 1')
+    await screen.findByText('Invoice 95')
     expect(button('Previous page').disabled).toBe(true)
   })
 
@@ -182,7 +197,7 @@ describe('SearchPage', () => {
 
   it('clears every filter and searches again', async () => {
     const user = userEvent.setup()
-    const requests = install(() => ({ data: makeRows(1), recordsFiltered: 1 }))
+    const requests = install((req) => ({ data: makeRows(1), recordsFiltered: req.search.value ? 12 : 1 }))
     renderPage('/search?q=audit&tag=RMC&page=2')
     await screen.findByText('Invoice 1')
 
@@ -355,13 +370,16 @@ describe('SearchPage', () => {
 
   it('drops the selection when the page changes', async () => {
     const user = userEvent.setup()
-    install((req) => ({ data: makeRows(10, req.start), recordsFiltered: 30 }))
+    install((req) => ({
+      data: makeRows(Math.max(0, Math.min(req.length, 30 - req.start)), req.start),
+      recordsFiltered: 30,
+    }))
     renderPage()
-    await screen.findByText('Invoice 1')
+    await screen.findByText('Invoice 30')
 
     await user.click(screen.getByRole('checkbox', { name: 'Select row 1' }))
     await user.click(screen.getByRole('button', { name: 'Next page' }))
-    await screen.findByText('Invoice 11')
+    await screen.findByText('Invoice 20')
 
     expect(checkbox('Select row 11').checked).toBe(false)
     expect(screen.queryByRole('button', { name: /Clear selection/ })).toBeNull()

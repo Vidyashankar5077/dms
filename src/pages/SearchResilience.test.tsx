@@ -86,23 +86,27 @@ describe('SearchPage with 1,000+ results', () => {
     const s = server(2500)
     const { container } = renderPage('/search?size=1000')
 
-    expect(await screen.findByText('Invoice 1')).toBeTruthy()
+    // The server lists oldest-first, so the newest 1,000 of 2,500 (Invoice 2500 … 1501) are read from the end.
+    expect(await screen.findByText('Invoice 2500')).toBeTruthy()
     expect(screen.getByText('Showing 1–1000 of 2,500')).toBeTruthy()
 
-    expect(s.requests).toHaveLength(10)
-    expect(s.requests.every((r) => r.length === 100)).toBe(true)
-    expect(s.requests.map((r) => r.start).sort((a, b) => a - b)).toEqual([0, 100, 200, 300, 400, 500, 600, 700, 800, 900])
+    // One one-row probe for the total, then ten requests of 100 covering rows 1500–2499.
+    expect(s.requests).toHaveLength(11)
+    expect(s.requests[0]).toMatchObject({ start: 0, length: 1 })
+    const chunks = s.requests.slice(1)
+    expect(chunks.every((r) => r.length === 100)).toBe(true)
+    expect(chunks.map((r) => r.start).sort((a, b) => a - b)).toEqual([1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400])
 
     expect(screen.getByRole('table').getAttribute('aria-rowcount')).toBe('1001')
     expect(container.querySelectorAll('[role="row"]').length).toBeLessThan(40)
-    expect(screen.queryByText('Invoice 900')).toBeNull() // exists in the data, not in the DOM
+    expect(screen.queryByText('Invoice 1600')).toBeNull() // row 900 of this page: in the data, not in the DOM
   })
 
   it('selects all 1,000 rows at once and offers one ZIP for them', async () => {
     const user = userEvent.setup()
     server(1500)
     renderPage('/search?size=1000')
-    await screen.findByText('Invoice 1')
+    await screen.findByText('Invoice 1500')
 
     await user.click(screen.getByRole('checkbox', { name: 'Select all rows on this page' }))
     expect(screen.getByRole('button', { name: 'Clear selection (1000)' })).toBeTruthy()
@@ -113,12 +117,15 @@ describe('SearchPage with 1,000+ results', () => {
     const user = userEvent.setup()
     const s = server(1500)
     renderPage('/search?size=1000')
-    await screen.findByText('Invoice 1')
+    await screen.findByText('Invoice 1500')
+    const before = s.requests.length
 
     await user.click(screen.getByRole('button', { name: 'Next page' }))
-    expect(await screen.findByText('Invoice 1001')).toBeTruthy()
+    // Page 2 is the OLDEST 500 documents: Invoice 500 … Invoice 1.
+    expect(await screen.findByText('Invoice 500')).toBeTruthy()
     expect(screen.getByText('Showing 1001–1500 of 1,500')).toBeTruthy()
-    expect(Math.min(...s.requests.filter((r) => r.start >= 1000).map((r) => r.start))).toBe(1000)
+    const chunks = s.requests.slice(before).filter((r) => r.length === 100)
+    expect(chunks.map((r) => r.start).sort((a, b) => a - b)).toEqual([0, 100, 200, 300, 400])
   })
 
   it('offers the large page sizes', async () => {
@@ -129,7 +136,7 @@ describe('SearchPage with 1,000+ results', () => {
     const user = userEvent.setup()
     server(30)
     renderPage()
-    await screen.findByText('Invoice 1')
+    await screen.findByText('Invoice 30')
     await user.click(screen.getByRole('combobox', { name: 'Rows per page' }))
     const options = within(await screen.findByRole('listbox')).getAllByRole('option').map((o) => o.textContent)
     expect(options).toEqual(['10', '25', '50', '100', '250', '500', '1000'])
@@ -140,7 +147,7 @@ describe('SearchPage offline fallback', () => {
   async function loadThenGoOffline(s: ReturnType<typeof server>) {
     const first = renderPage()
     await screen.findByText('Invoice 1')
-    await waitFor(() => expect(s.requests.length).toBe(1))
+    await waitFor(() => expect(s.requests.length).toBe(2)) // the total probe, then the page itself
     // Give the fire-and-forget save a moment to land in IndexedDB.
     await new Promise((resolve) => setTimeout(resolve, 100))
     first.unmount()

@@ -86,10 +86,11 @@ describe('adaptSearchResponse', () => {
       documentDate: '2024-02-01T00:00:00',
       remarks: 'test',
       uploadedBy: 'Sagar',
+      uploadedAt: '2024-02-26T16:14:33',
       tags: [],
     })
     expect(page.rows[0]?.fileName).toBeUndefined()
-    expect([...page.unmappedKeys].sort()).toEqual(['total_count', 'upload_time'])
+    expect([...page.unmappedKeys].sort()).toEqual(['total_count'])
   })
 
   it('uses positional keys that continue across pages, and never calls them ids', () => {

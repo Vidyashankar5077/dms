@@ -640,6 +640,17 @@ A search row:
 | Row keys | Defaults `document_id` and `file_url` for `VITE_SEARCH_ID_KEY` / `VITE_SEARCH_FILE_URL_KEY`; no file-name key exists, the name comes from the URL |
 | Server messages | The `"Error : "` prefix of messages such as `"Error : Invalid OTP"` is dropped before display |
 
+### 17.4a Result order (2026-12-16)
+
+The search endpoint has no sort option and returns documents **oldest first** (a new upload landed on
+the last page). `searchDocuments` (`src/services/searchService.ts`) therefore reads page `n` of size `s`
+from the end: a one-row request (`start: 0, length: 1`) gives `recordsFiltered` (`total`), then rows
+`total - n*s` … `total - (n-1)*s` are fetched and reversed (`src/lib/newestFirst.ts`, which also orders by
+`upload_time`, then numeric `document_id`, when every row has them). Without a reported total the
+server's own order is used. Assumption: the server order is oldest-first (insertion order); if it ever
+changes, only `searchDocuments` and `newestFirst` need to change. The dashboard count uses
+`fetchSearchPage` (no reversal); "recent documents" and "Download all" use `searchDocuments`.
+
 ### 17.5 Still open
 
 * **Upload against the real API** has not been sent (see above), so the `saveDocumentEntry` success

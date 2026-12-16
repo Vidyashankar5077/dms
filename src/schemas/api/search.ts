@@ -60,6 +60,8 @@ export const documentRecordSchema = z.object({
   remarks: z.string().optional(),
   tags: z.array(z.string()),
   uploadedBy: z.string().optional(),
+  /** When the document was uploaded (the server's `upload_time`), exactly as sent. Used only to order rows. */
+  uploadedAt: z.string().optional(),
   /**
    * True for a row added optimistically by an upload that the server has not
    * confirmed yet. Never present in server data and never persisted.

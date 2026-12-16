@@ -20,8 +20,8 @@ import { formatApiDate } from '@/utils/date'
  * beforehand. On success (and failure) `onSettled` invalidates the same
  * queries so the server's truth replaces the guess.
  *
- * Where the server would really place the new row is UNKNOWN (sort order is
- * unverified), so the row is shown first on page 1; the refetch corrects it.
+ * The search lists newest upload first (see `searchDocuments`), so the new row is shown first
+ * on page 1; the refetch then replaces the guess with the server's row.
  */
 
 export interface OptimisticSnapshot {

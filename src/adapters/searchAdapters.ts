@@ -42,6 +42,7 @@ export interface RowFieldKeys {
   remarks: readonly string[] | null
   tags: readonly string[] | null
   uploadedBy: readonly string[] | null
+  uploadedAt: readonly string[] | null
 }
 
 /** A key the deployer named in the environment, or "unmapped" (`null`). */
@@ -59,6 +60,7 @@ export const ROW_FIELD_KEYS: RowFieldKeys = {
   remarks: ['document_remarks'],
   tags: ['tags'],
   uploadedBy: ['uploaded_by', 'user_id'],
+  uploadedAt: ['upload_time'],
 }
 
 // Where the total row count lives (assumption A-16/A-23): DataTables'
@@ -120,6 +122,7 @@ export function adaptSearchResponse(
       remarks: text(pick(row, keys.remarks)),
       tags,
       uploadedBy: text(pick(row, keys.uploadedBy)),
+      uploadedAt: text(pick(row, keys.uploadedAt)),
     }
     recognisedFields += Object.values(record).filter((v) => (Array.isArray(v) ? v.length > 0 : v !== undefined)).length
     for (const key of Object.keys(row)) if (!consumed.has(key)) unmapped.add(key)

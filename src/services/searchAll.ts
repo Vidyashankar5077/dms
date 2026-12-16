@@ -20,7 +20,7 @@ export interface CollectedResults {
 
 /**
  * Fetches EVERY page of results for the filters (the visible page is only one
- * slice), using the same server-side paging as the table. Stops on a short
+ * slice), using the same server-side paging as the table (newest upload first). Stops on a short
  * page, when the reported total is reached, or at the cap.
  */
 export async function collectAllResults(
@@ -38,8 +38,11 @@ export async function collectAllResults(
   } = {},
 ): Promise<CollectedResults> {
   const rows: DocumentRecord[] = []
+  let knownTotal: number | undefined
   for (let page = 1; ; page += 1) {
-    const result = await searchDocuments(buildSearchRequest(filters, page, pageSize), signal)
+    // The first page learns the total; the later ones reuse it instead of probing again.
+    const result = await searchDocuments(buildSearchRequest(filters, page, pageSize), signal, { total: knownTotal })
+    knownTotal ??= result.total
     rows.push(...result.rows)
     onProgress?.({ collected: rows.length, total: result.total })
 

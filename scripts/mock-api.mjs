@@ -31,6 +31,10 @@ const HEADS = {
   Professional: ['Accounts', 'HR', 'IT', 'Finance', 'Legal', 'Operations'],
 }
 
+/** Like the real API: documents are listed OLDEST FIRST, and every row carries `upload_time` (no timezone). */
+const SEED_START = Date.UTC(2026, 0, 1)
+const uploadTime = (ms) => new Date(ms).toISOString().slice(0, 19)
+
 const docs = Array.from({ length: TOTAL }, (_, index) => {
   const id = index + 1
   const major = id % 2 ? 'Professional' : 'Personal'
@@ -44,6 +48,7 @@ const docs = Array.from({ length: TOTAL }, (_, index) => {
     document_remarks: `Invoice ${id}`,
     tags: [{ tag_name: id % 2 ? 'finance' : 'family' }, { tag_name: `batch${id % 5}` }],
     uploaded_by: 'mock-user',
+    upload_time: uploadTime(SEED_START + id * 60_000),
     file_url: `http://localhost:${PORT}/files/${id}`,
   }
 })
@@ -161,7 +166,7 @@ http
         const tags = (data.tags ?? []).map((tag) => (typeof tag === 'string' ? tag : tag.tag_name))
         tags.forEach((tag) => knownTags.add(tag))
         const id = docs.length + 1
-        docs.unshift({
+        docs.push({ // oldest first, like the real API: a new upload goes to the END of the list
           document_id: id,
           file_name: `uploaded-${id}.pdf`,
           major_head: data.major_head,
@@ -170,6 +175,7 @@ http
           document_remarks: data.document_remarks ?? '',
           tags: tags.map((tag_name) => ({ tag_name })),
           uploaded_by: 'mock-user',
+          upload_time: uploadTime(Date.now()),
           file_url: `http://localhost:${PORT}/files/${id}`,
         })
         return send(res, 200, { status: true, message: 'Document saved' })

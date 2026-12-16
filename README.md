@@ -177,7 +177,11 @@ protection are built in.
 **Search.** Category, name/department, free text, tags and from/to dates, all optional. Filters
 and the page live in the URL (`/search?major=…&tag=…&page=2&size=25`), so refresh, back/forward and
 shared links restore the same results. Server-side pagination with page sizes up to 1,000, loading
-skeletons, empty and error states.
+skeletons, empty and error states. **Newest upload first:** the API lists documents oldest-first and has
+no sort option, so each page is read from the end of the result set (one one-row request learns the
+total, then the page is fetched and reversed; rows are also ordered by the server's `upload_time`). A new
+upload therefore appears at the top of page 1, and the last page holds the oldest documents. The dashboard's
+"recent documents" and "Download all" use the same order.
 
 **Preview and download.** A preview dialog with Previous/Next shows PDFs (browser viewer) and
 images; anything else shows an "unsupported type" message with a download option. The type is

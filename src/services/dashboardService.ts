@@ -1,7 +1,7 @@
 import type { DocumentRecord } from '@/adapters/searchAdapters'
 import type { SearchFormValues } from '@/schemas/search'
 import { buildSearchRequest } from './searchRequest'
-import { searchDocuments } from './searchService'
+import { searchDocuments, fetchSearchPage } from './searchService'
 
 /**
  * Dashboard figures.
@@ -41,12 +41,13 @@ export function monthKey(now: Date): string {
  * report a total. An empty first page is a genuine zero.
  */
 export async function fetchDocumentCount(scope: CountScope, now: Date, signal?: AbortSignal): Promise<number | null> {
-  const page = await searchDocuments(buildSearchRequest(filtersForScope(scope, now), 1, 1), signal)
+  // A count needs only the total, so the plain one-row request is used (no newest-first reading).
+  const page = await fetchSearchPage(buildSearchRequest(filtersForScope(scope, now), 1, 1), signal)
   if (page.total !== undefined) return page.total
   return page.rows.length === 0 ? 0 : null
 }
 
-/** The first `limit` documents in the order the server returns them (no filters). */
+/** The `limit` most recently uploaded documents, newest first (no filters). */
 export async function fetchRecentDocuments(limit: number, signal?: AbortSignal): Promise<DocumentRecord[]> {
   const page = await searchDocuments(buildSearchRequest(NO_FILTERS, 1, limit), signal)
   return page.rows.slice(0, limit)
