@@ -437,7 +437,7 @@ explicitly rather than faked.
 | **No master-data endpoint** for names/departments | The second dropdown is static, configurable sample data |
 | **No user-creation endpoint** | `/admin/users` is a static form, as the brief asks |
 | **Unknown server limits** (file size, tag limits) | `length` 1000 was accepted, but pages above 100 rows are still fetched as several requests of at most 100; client limits are conservative conveniences |
-| **`user_id` for uploads** | The app sends the signed-in mobile number. `validateOTP` also returns a `user_id` and `user_name`, and real rows show a name in `uploaded_by`; which one the server expects is not confirmed |
+| **`user_id` for uploads** | The app sends the `user_id` returned by `validateOTP` (the mobile number only for sessions saved before it was kept). Real rows show a name in `uploaded_by`; that the server accepts this value on a real upload is not yet confirmed |
 | **Offline uploads** | Not queued; they fail with a retryable entry |
 
 The real response formats and how they were checked are in the API documentation, section 17.

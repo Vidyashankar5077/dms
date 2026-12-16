@@ -88,7 +88,7 @@ export function useUploadDocument() {
       try {
         return await uploadDocument({
           values,
-          userId, // ASSUMPTION A-8: expected `user_id` is unverified.
+          userId, // The login's `user_id` (mobile number only for sessions saved before it was kept). See A-8.
           signal: controller.signal,
           onProgress: ({ loaded, total }) => reportProgress(uploadId, loaded, total),
         })
@@ -130,7 +130,7 @@ export function useUploadDocument() {
       }
       if (!claimFile(values.file)) return null
       const uploadId = newUploadId()
-      mutate({ uploadId, values, userId: session.mobileNumber })
+      mutate({ uploadId, values, userId: session.userId ?? session.mobileNumber })
       return uploadId
     },
     [mutate, session],

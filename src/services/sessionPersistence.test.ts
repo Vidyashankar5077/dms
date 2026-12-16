@@ -16,6 +16,17 @@ describe('sessionPersistence', () => {
     expect(getStoredToken()).toBe('t-1')
   })
 
+  it('round-trips the server user_id and user_name', () => {
+    const session = { token: 't-1', mobileNumber: '9000000000', userId: 'nitin', userName: 'Nitin' }
+    saveSession(session)
+    expect(loadSession()).toEqual(session)
+  })
+
+  it('still loads a session saved before user_id was kept', () => {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 'old', mobileNumber: '9000000000' }))
+    expect(loadSession()).toEqual({ token: 'old', mobileNumber: '9000000000' })
+  })
+
   it('returns null when nothing is stored', () => {
     expect(loadSession()).toBeNull()
     expect(getStoredToken()).toBeNull()

@@ -18,6 +18,11 @@ export async function generateOtp(mobileNumber: string): Promise<GenerateOtpResu
 export async function validateOtp(mobileNumber: string, otp: string): Promise<AuthSession> {
   const body = validateOtpRequestSchema.parse({ mobile_number: mobileNumber, otp })
   const response = await apiClient.post<unknown>('/validateOTP', body)
-  const { token } = adaptValidateOtpResponse(response.data)
-  return { token, mobileNumber: body.mobile_number }
+  const { token, userId, userName } = adaptValidateOtpResponse(response.data)
+  return {
+    token,
+    mobileNumber: body.mobile_number,
+    ...(userId !== undefined && { userId }),
+    ...(userName !== undefined && { userName }),
+  }
 }

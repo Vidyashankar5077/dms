@@ -280,7 +280,7 @@ These must **not** be treated as confirmed. Each gets a `// ASSUMPTION(A-n)` mar
 | A-5 | `document_date` and search `from_date`/`to_date` use `DD-MM-YYYY`. | `utils/date.ts` | Phase 3 and 4; ⚠️ half wrong: upload `DD-MM-YYYY` kept; search filters need `YYYY-MM-DD` (fixed, §17) |
 | A-6 | `major_head` accepts `Personal` / `Professional`. | `constants/heads.ts` | Phase 3 |
 | A-7 | `minor_head` accepts the static values we ship. | `constants/heads.ts` | Phase 3 |
-| A-8 | `user_id` can be derived from the session. | `buildUploadPayload` | Phase 3; ❓ still open: `validateOTP` returns `user_id` and `user_name` (§17) |
+| A-8 | The `user_id` sent on upload is the `user_id` that `validateOTP` returned. | `buildUploadPayload` | Changed 2026-12-16: the session now keeps `user_id` / `user_name` from the login, and upload sends `user_id` (the mobile number only for sessions saved before it was kept). ❓ Still unconfirmed against a real upload |
 | A-9 | Strict JSON in the `data` form field is accepted (the Postman sample is not strict JSON). | `buildUploadFormData` | Phase 3 |
 | A-10 | `start` is a row offset and `length` is the page size. | `buildSearchRequest` | Phase 4; ✅ verified (§17) |
 | A-11 | Empty strings and an empty `tags` array mean "no filter". | `buildSearchRequest` | Phase 4; ✅ verified (§17) |
@@ -425,7 +425,7 @@ validated with Zod, cross-tab sign-out sync, route guards with an open-redirect-
 |---|---|---|
 | `saveDocumentEntry` success body | Any object that is not `status:false` counts as success; nothing else is read (no document id is assumed). | A-19 |
 | `documentTags` response shape | `adaptTagsResponse` accepts a short list of CANDIDATE shapes: an array (top level or under `data`) of strings or `{ tag_name }` objects. Anything else raises `unexpected-response` with the masked structure; the UI then says suggestions are unavailable and tag creation keeps working. In dev the structure is logged to the console. | A-15 |
-| `user_id` | The signed-in mobile number is sent. The Postman example uses `"nitin"`; what the server expects (and whether it derives it from the token) is unknown. One argument in `useUploadDocument`. | A-8 |
+| `user_id` | The `user_id` from the login response is sent (the mobile number only for a session saved before it was kept). The Postman example uses `"nitin"`; whether the server accepts this value, or derives it from the token, is unconfirmed. One argument in `useUploadDocument`. | A-8 |
 | `document_date` format | `DD-MM-YYYY`, from the single Postman example. One constant in `utils/date.ts`. | A-5 |
 | Strict JSON in `data` | The Postman example is not valid JSON (unquoted keys). We send strict JSON; the server might reject it. | A-9 |
 | Server limits (file size, tag count/length, remarks length) | Client caps are conveniences: 10 MB (override `VITE_MAX_UPLOAD_MB`), 20 tags, 50 chars per tag, 500 chars of remarks. | A-20 |

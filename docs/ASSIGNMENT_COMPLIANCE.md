@@ -109,6 +109,6 @@ Caveats: the API has no upload-date filter, so "uploaded last week" matches the 
 2. **File proxy on Vercel** was checked only through the equivalent Vite proxy; open one preview on the
    deployed site.
 3. **Upload against the real API** was not sent (no way to delete a test document), so the success body and
-   the expected `user_id` (mobile number today; `validateOTP` also returns `user_id` and `user_name`) are
-   unconfirmed.
+   that the server accepts the `user_id` we send (the login's `user_id`, since 2026-12-16; the mobile
+   number only for sessions saved earlier) are unconfirmed.
 4. **Delete** has no endpoint.

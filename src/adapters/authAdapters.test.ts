@@ -31,7 +31,32 @@ describe('adaptValidateOtpResponse', () => {
 
   it('reads the token from the real body at the default path data.token', () => {
     expect(VALIDATE_OTP_TOKEN_PATH).toEqual(['data', 'token'])
-    expect(adaptValidateOtpResponse(real)).toEqual({ token: 'abc-secret-123' })
+    expect(adaptValidateOtpResponse(real)).toEqual({
+      token: 'abc-secret-123',
+      userId: 'u-1',
+      userName: 'Test User',
+    })
+  })
+
+  it('accepts a numeric user_id and trims text', () => {
+    const result = adaptValidateOtpResponse({ data: { token: 't', user_id: 42, user_name: '  Asha ' } })
+    expect(result).toEqual({ token: 't', userId: '42', userName: 'Asha' })
+  })
+
+  it('still signs in when user_id / user_name are missing, blank or of the wrong type', () => {
+    expect(adaptValidateOtpResponse({ data: { token: 't' } })).toEqual({
+      token: 't',
+      userId: undefined,
+      userName: undefined,
+    })
+    const odd = adaptValidateOtpResponse({ data: { token: 't', user_id: '  ', user_name: { x: 1 } } })
+    expect(odd.userId).toBeUndefined()
+    expect(odd.userName).toBeUndefined()
+  })
+
+  it('reads user_id next to the token at a configured path', () => {
+    const raw = { result: { access_token: 'tok', user_id: 'u-9' } }
+    expect(adaptValidateOtpResponse(raw, ['result', 'access_token']).userId).toBe('u-9')
   })
 
   it('explains a missing token and shows only the masked structure', () => {
@@ -44,7 +69,7 @@ describe('adaptValidateOtpResponse', () => {
   })
 
   it('extracts a string at a configured path', () => {
-    expect(adaptValidateOtpResponse({ a: { b: 'tok' } }, ['a', 'b'])).toEqual({ token: 'tok' })
+    expect(adaptValidateOtpResponse({ a: { b: 'tok' } }, ['a', 'b']).token).toBe('tok')
   })
 
   it('rejects a missing, empty or non-string token at the configured path', () => {

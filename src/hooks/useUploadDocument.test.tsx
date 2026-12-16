@@ -135,6 +135,31 @@ describe('useUploadDocument: submitting', () => {
   })
 })
 
+describe('useUploadDocument: user_id sent with the document', () => {
+  /** Runs one upload and returns the `user_id` found in the multipart `data` field. */
+  async function sentUserId(): Promise<unknown> {
+    let sent: unknown
+    apiClient.defaults.adapter = (config) => {
+      sent = JSON.parse(String((config.data as FormData).get('data')))
+      return Promise.resolve({ data: { status: true }, status: 200, statusText: '', headers: {}, config })
+    }
+    const { result } = renderHook(useBoth, { wrapper })
+    act(() => void result.current.upload(makeValues()))
+    await waitFor(() => expect(result.current.uploads[0]?.status).toBe('success'))
+    return (sent as { user_id: unknown }).user_id
+  }
+
+  it("sends the server's user_id from the login, not the mobile number", async () => {
+    saveSession({ token: 'tok', mobileNumber: '9000000000', userId: 'nitin', userName: 'Nitin' })
+    expect(await sentUserId()).toBe('nitin')
+  })
+
+  it('falls back to the mobile number for a session saved before user_id was kept', async () => {
+    saveSession({ token: 'tok', mobileNumber: '9000000000' })
+    expect(await sentUserId()).toBe('9000000000')
+  })
+})
+
 describe('useUploadDocument: optimistic update and rollback', () => {
   it('adds a "Syncing" row to the cached first page before the server answers', async () => {
     const transport = controllableAdapter()

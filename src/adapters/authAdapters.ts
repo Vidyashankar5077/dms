@@ -42,16 +42,43 @@ export const VALIDATE_OTP_TOKEN_PATH: readonly string[] = env.validateOtpTokenPa
 export const MISSING_TOKEN_MESSAGE =
   'The OTP was accepted, but the server did not send a sign-in token, so you could not be signed in. Request a new OTP and try again. If this keeps happening, contact support.'
 
+/** Reads the value stored under `key` next to the token; blank or unusable values become `undefined`. */
+function readSibling(raw: unknown, tokenPath: readonly string[], key: string): string | undefined {
+  let cursor: unknown = raw
+  for (const step of tokenPath.slice(0, -1)) {
+    cursor = isRecord(cursor) ? cursor[step] : undefined
+  }
+  const value = isRecord(cursor) ? cursor[key] : undefined
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  if (typeof value === 'string' && value.trim() !== '') return value.trim()
+  return undefined
+}
+
+export interface ValidateOtpResult {
+  token: string
+  /** The server's `user_id` (sent back as `user_id` on upload). Absent if the body has none. */
+  userId: string | undefined
+  /** The server's `user_name`, for display. Absent if the body has none. */
+  userName: string | undefined
+}
+
 export function adaptValidateOtpResponse(
   raw: unknown,
   /** Overridable for tests; production code always uses the configured path. */
   tokenPath: readonly string[] = VALIDATE_OTP_TOKEN_PATH,
-): { token: string } {
+): ValidateOtpResult {
   let cursor: unknown = raw
   for (const key of tokenPath) {
     cursor = isRecord(cursor) ? cursor[key] : undefined
   }
   // A token must be a non-blank string; the check also covers a path that leads nowhere.
   // The error carries only the masked structure of the body, never the values.
-  return { token: parseResponse(tokenSchema, cursor, MISSING_TOKEN_MESSAGE, raw) }
+  const token = parseResponse(tokenSchema, cursor, MISSING_TOKEN_MESSAGE, raw)
+  // `user_id` / `user_name` sit next to the token. They are optional: a body without them
+  // still signs the user in (the upload then falls back to the mobile number).
+  return {
+    token,
+    userId: readSibling(raw, tokenPath, 'user_id'),
+    userName: readSibling(raw, tokenPath, 'user_name'),
+  }
 }
