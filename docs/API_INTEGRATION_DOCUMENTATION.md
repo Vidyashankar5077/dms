@@ -358,7 +358,7 @@ With these, Section 2 of this document is updated from ❓ to ✅ and the adapte
 | Condition | Detection | UI |
 |---|---|---|
 | Offline / network failure | `error.response` is undefined, `navigator.onLine === false` | Toast plus (on search) the cached-results banner |
-| HTTP 401 | status code | Clear the session, redirect to login with "Session expired" |
+| HTTP 401 | status code | Keep the session (it ends only when the user signs out); show a banner and a toast with "Sign in again" (changed 2026-12-16 at the owner's request) |
 | HTTP 200, `status:false` | interceptor | Inline form error or toast with the server message |
 | Zod parse failure | adapter | "Unexpected response from server" error state |
 | HTTP 5xx | status code | Generic retryable error state |

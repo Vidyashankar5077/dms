@@ -159,8 +159,11 @@ chunk is about 220 kB (68 kB gzip); the build has no size warnings.
 
 **Authentication.** Two-step mobile OTP login (`/generateOTP`, then `/validateOTP`) with client-side
 validation, a resend countdown, and the server's messages shown on failure. The token is sent in the
-`token` header on every later request. The session is kept in `localStorage` (`dms.session`), a 401
-ends it, and signing out (in any tab) clears in-memory data and the offline cache. Protected routes
+`token` header on every later request. The session is kept in `localStorage` (`dms.session`), so it
+survives reloads, new tabs and browser restarts, and **it ends only when the user signs out** (in any
+tab, which clears in-memory data and the offline cache). If the server rejects the token (HTTP 401,
+for example after it expires on the server), the user stays signed in and sees a banner and a toast
+with **Sign in again**. Protected routes
 return you to the page you asked for after sign-in. `/admin/users` is the **static** user-creation
 form from the brief (username and password, validated, nothing is sent: the API has no user endpoints).
 
@@ -341,7 +344,7 @@ Roughly, by area:
 
 | Area | What is covered |
 |---|---|
-| Auth | OTP request and verification flows, fail-closed token adapter, session persistence, 401 handling |
+| Auth | OTP request and verification flows, token adapter on the real response shape, session persistence, 401 keeps the user signed in and offers "Sign in again" |
 | Upload | Zod rules (type, size, magic bytes, empty file), request building, optimistic apply and precise rollback, concurrency, duplicate guard, form behaviour |
 | Search | Request building and chunk splitting, concurrent page fetching, pagination maths, URL state, adapters, resilience |
 | Preview / download / ZIP | File-type sniffing, source resolution, download errors, ZIP core, worker client (errors, stalls, cancellation) and the worker entry |

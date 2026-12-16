@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Header } from './Header'
 import { MobileNav } from './MobileNav'
+import { SessionRejectedBanner } from './SessionRejectedBanner'
 
 /** Authenticated application shell: top header with navigation (drawer below lg) and a full-width main area. */
 export function AppLayout() {
@@ -21,6 +22,7 @@ export function AppLayout() {
       <div className="flex min-h-svh flex-col">
         <Header onOpenNav={() => setMobileNavOpen(true)} />
         <main id="main-content" className="w-full flex-1 px-4 py-5 sm:px-6 lg:px-8">
+          <SessionRejectedBanner />
           <Outlet />
         </main>
       </div>
