@@ -1,0 +1,874 @@
+{
+	"info": {
+		"_postman_id": "94ee136b-4f6c-45d2-a83c-0aa0058ce827",
+		"name": "Allsoft DMS - Document Management API",
+		"description": "# Allsoft Document Management API\n\nThe five endpoints used by the **DMS front-end assignment** (React + TypeScript), organised so the whole flow can be run in order: sign in with an OTP, then upload, tag and search documents.\n\n* **Front-end (Vercel):** https://dms-nine-iota.vercel.app\n* **Repository:** https://github.com/Vidyashankar5077/dms\n* **Based on:** the Postman collection supplied with the assignment (same endpoints, methods, headers and body keys).\n\n## How to use\n\n1. Import this collection and one environment from the `postman/` folder of the repository:\n   * **Allsoft DMS - Production** → the real API (`https://apis.allsoft.co`). Needs a **registered** mobile number.\n   * **Allsoft DMS - Local mock** → `npm run mock:api` in the repository (mobile `9000000000`, OTP `123456`).\n2. Set `mobile_number` in the environment.\n3. Run **1. Authentication → Generate OTP**, put the OTP you receive in `otp`, then run **Validate OTP**. Its test script saves the token into `{{token}}`.\n4. Every request in **2. Documents** sends the header `token: {{token}}` (folder-level API-key auth), exactly as the assignment requires.\n\n## Variables\n\n| Variable | Purpose |\n|---|---|\n| `baseUrl` | `https://apis.allsoft.co/api/documentManagement` (no trailing slash) |\n| `mobile_number` | Registered mobile number that receives the OTP |\n| `otp` | OTP received by SMS |\n| `token` | Filled automatically by **Validate OTP** |\n| `tokenPath` | Optional, dotted path of the token in the validateOTP body (e.g. `data.token`). Empty = try common locations |\n| `user_id` | Value sent as `user_id` when uploading |\n\n## Behaviour of the API worth knowing\n\n* **Errors come back as HTTP 200** with `{ \"status\": false, \"data\" | \"message\": \"...\" }`; the field name varies. Always check `status`, not only the HTTP code. The tests in this collection do.\n* A **missing or invalid token** returns **HTTP 401** `{ \"message\": \"Un-Authorized Request.\", \"status\": false }`.\n* `generateOTP` only works for numbers registered by Allsoft (otherwise: \"This Mobile Number is not yet Registered.\").\n* Dates are sent as `DD-MM-YYYY` (as in the original collection's `12-02-2024`).\n* Upload is `multipart/form-data`: `file` (image or PDF) and `data` (a JSON string with the metadata).\n* There is **no** delete, download or get-one endpoint, and no master-data endpoint for `minor_head`.\n\n## Running from the command line\n\n```bash\nnpx newman run postman/Allsoft-DMS.postman_collection.json \\\n  -e postman/Allsoft-DMS.local-mock.postman_environment.json\n```",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Authentication",
+			"description": "OTP sign-in. **Generate OTP** sends an OTP by SMS to a registered number; **Validate OTP** exchanges it for the token used by every other request (assignment §2.1).",
+			"item": [
+				{
+					"name": "Generate OTP",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Generate OTP: status flag is true', function () {",
+									"    // The API reports failures as HTTP 200 with { status: false, data|message }.",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status, JSON.stringify(body)).to.eql(true);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"mobile_number\": \"{{mobile_number}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/generateOTP",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"generateOTP"
+							]
+						},
+						"description": "Sends an OTP to `mobile_number`.\n\n**Success:** HTTP 200, `status: true`.\n\n**Unregistered number:** HTTP 200, `{ \"status\": false, \"data\": \"This Mobile Number is not yet Registered.\" }`."
+					},
+					"response": []
+				},
+				{
+					"name": "Validate OTP",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Validate OTP: status flag is true', function () {",
+									"    // The API reports failures as HTTP 200 with { status: false, data|message }.",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status, JSON.stringify(body)).to.eql(true);",
+									"});",
+									"",
+									"// ---- Capture the token for every later request -------------------------------------------",
+									"// The success body of validateOTP is not documented. Set the collection variable",
+									"// \"tokenPath\" (e.g. data.token) once you have seen a real response; until then the",
+									"// most common locations are tried in order.",
+									"const body = pm.response.json();",
+									"const read = (path) => path.split('.').reduce((v, k) => (v == null ? undefined : v[k]), body);",
+									"const configured = (pm.collectionVariables.get('tokenPath') || '').trim();",
+									"const candidates = configured",
+									"    ? [configured]",
+									"    : ['data.token', 'token', 'data.access_token', 'access_token', 'data.Token', 'Token', 'data'];",
+									"let token;",
+									"for (const path of candidates) {",
+									"    const value = read(path);",
+									"    if (typeof value === 'string' && value.trim() !== '') {",
+									"        token = value.trim();",
+									"        console.log('Token found at \"' + path + '\"');",
+									"        break;",
+									"    }",
+									"}",
+									"pm.test('Token found in the response and saved to {{token}}', function () {",
+									"    pm.expect(token, 'No token found. Set the collection variable \"tokenPath\". Body: ' + JSON.stringify(body)).to.be.a('string');",
+									"});",
+									"if (token) {",
+									"    pm.collectionVariables.set('token', token);",
+									"    if (pm.environment.name) pm.environment.set('token', token);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"mobile_number\": \"{{mobile_number}}\",\n    \"otp\": \"{{otp}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/validateOTP",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"validateOTP"
+							]
+						},
+						"description": "Validates the OTP and returns the session **token**. The test script stores it in `{{token}}` (collection and active environment), so the requests in **2. Documents** are authorised automatically.\n\nIf the token is not found, look at the response and set the collection variable `tokenPath` (for example `data.token`)."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "2. Documents",
+			"description": "All requests here send `token: {{token}}` in the header (inherited folder auth). Run **Validate OTP** first.",
+			"auth": {
+				"type": "apikey",
+				"apikey": [
+					{
+						"key": "key",
+						"value": "token",
+						"type": "string"
+					},
+					{
+						"key": "value",
+						"value": "{{token}}",
+						"type": "string"
+					},
+					{
+						"key": "in",
+						"value": "header",
+						"type": "string"
+					}
+				]
+			},
+			"item": [
+				{
+					"name": "Document Tags",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Document Tags: status flag is true', function () {",
+									"    // The API reports failures as HTTP 200 with { status: false, data|message }.",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status, JSON.stringify(body)).to.eql(true);",
+									"});",
+									"pm.test('Document Tags: data is present', function () {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.have.property('data');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"term\": \"\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/documentTags",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"documentTags"
+							]
+						},
+						"description": "Existing tags for the tag-chip autocomplete (assignment §3.1.4). `term` filters the list; an empty `term` returns all tags. New tags need no separate call: they are saved with the document by **Upload File**."
+					},
+					"response": []
+				},
+				{
+					"name": "Upload File",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Upload File: status flag is true', function () {",
+									"    // The API reports failures as HTTP 200 with { status: false, data|message }.",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status, JSON.stringify(body)).to.eql(true);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": [],
+									"description": "Choose an image (JPG/PNG/...) or a PDF. Other types are rejected by the front-end (§3.1.6)."
+								},
+								{
+									"key": "data",
+									"value": "{\n    \"major_head\": \"Professional\",\n    \"minor_head\": \"HR\",\n    \"document_date\": \"16-12-2026\",\n    \"document_remarks\": \"Uploaded from Postman\",\n    \"tags\": [\n        {\n            \"tag_name\": \"postman\"\n        },\n        {\n            \"tag_name\": \"2026\"\n        }\n    ],\n    \"user_id\": \"{{user_id}}\"\n}",
+									"type": "text",
+									"description": "JSON string with the document metadata."
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseUrl}}/saveDocumentEntry",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"saveDocumentEntry"
+							]
+						},
+						"description": "Saves a document with its metadata (assignment §3).\n\n| `data` key | Meaning |\n|---|---|\n| `major_head` | `Personal` or `Professional` |\n| `minor_head` | A name (Personal: John, Tom, Emily, ...) or a department (Professional: Accounts, HR, IT, Finance, ...) |\n| `document_date` | `DD-MM-YYYY` |\n| `document_remarks` | Free text |\n| `tags` | `[{ \"tag_name\": \"...\" }]`; unknown tags are created automatically |\n| `user_id` | Uploader |\n\n**Before sending:** select a file in the `file` row (Body → form-data). Postman cannot store a file path that works on every machine.\n\nThe original collection sent `data` as a JavaScript-style object (unquoted keys); this one sends strict JSON, which is what the front-end sends (`JSON.stringify`)."
+					},
+					"response": []
+				},
+				{
+					"name": "Search Document - all filters",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Search Document - all filters: status flag is true', function () {",
+									"    // The API reports failures as HTTP 200 with { status: false, data|message }.",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status, JSON.stringify(body)).to.eql(true);",
+									"});",
+									"pm.test('Search Document - all filters: data is present', function () {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.have.property('data');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"major_head\": \"\",\n    \"minor_head\": \"\",\n    \"from_date\": \"\",\n    \"to_date\": \"\",\n    \"tags\": [],\n    \"uploaded_by\": \"\",\n    \"start\": 0,\n    \"length\": 10,\n    \"filterId\": \"\",\n    \"search\": {\n        \"value\": \"\"\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/searchDocumentEntry",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"searchDocumentEntry"
+							]
+						},
+						"description": "Every key the search endpoint accepts (assignment §4). Empty strings / an empty `tags` array mean \"no filter\". Paging is `start` (offset) and `length` (page size). `search.value` is a free-text search.\n\nDates are `DD-MM-YYYY`."
+					},
+					"response": []
+				},
+				{
+					"name": "Search Document - by category",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Search Document - by category: status flag is true', function () {",
+									"    // The API reports failures as HTTP 200 with { status: false, data|message }.",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status, JSON.stringify(body)).to.eql(true);",
+									"});",
+									"pm.test('Search Document - by category: data is present', function () {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.have.property('data');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"major_head\": \"Professional\",\n    \"minor_head\": \"HR\",\n    \"from_date\": \"\",\n    \"to_date\": \"\",\n    \"tags\": [],\n    \"uploaded_by\": \"\",\n    \"start\": 0,\n    \"length\": 10,\n    \"filterId\": \"\",\n    \"search\": {\n        \"value\": \"\"\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/searchDocumentEntry",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"searchDocumentEntry"
+							]
+						},
+						"description": "Category dropdowns (§4.1.1): `major_head` + `minor_head`."
+					},
+					"response": []
+				},
+				{
+					"name": "Search Document - by tags",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Search Document - by tags: status flag is true', function () {",
+									"    // The API reports failures as HTTP 200 with { status: false, data|message }.",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status, JSON.stringify(body)).to.eql(true);",
+									"});",
+									"pm.test('Search Document - by tags: data is present', function () {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.have.property('data');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"major_head\": \"\",\n    \"minor_head\": \"\",\n    \"from_date\": \"\",\n    \"to_date\": \"\",\n    \"tags\": [\n        {\n            \"tag_name\": \"postman\"\n        }\n    ],\n    \"uploaded_by\": \"\",\n    \"start\": 0,\n    \"length\": 10,\n    \"filterId\": \"\",\n    \"search\": {\n        \"value\": \"\"\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/searchDocumentEntry",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"searchDocumentEntry"
+							]
+						},
+						"description": "Tag filter (§4.1.2)."
+					},
+					"response": []
+				},
+				{
+					"name": "Search Document - date range",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Search Document - date range: status flag is true', function () {",
+									"    // The API reports failures as HTTP 200 with { status: false, data|message }.",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status, JSON.stringify(body)).to.eql(true);",
+									"});",
+									"pm.test('Search Document - date range: data is present', function () {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.have.property('data');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"major_head\": \"\",\n    \"minor_head\": \"\",\n    \"from_date\": \"01-01-2026\",\n    \"to_date\": \"31-12-2026\",\n    \"tags\": [],\n    \"uploaded_by\": \"\",\n    \"start\": 0,\n    \"length\": 10,\n    \"filterId\": \"\",\n    \"search\": {\n        \"value\": \"\"\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/searchDocumentEntry",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"searchDocumentEntry"
+							]
+						},
+						"description": "From / To date (§4.1.3), `DD-MM-YYYY`."
+					},
+					"response": []
+				},
+				{
+					"name": "Search Document - page 2",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Search Document - page 2: status flag is true', function () {",
+									"    // The API reports failures as HTTP 200 with { status: false, data|message }.",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.status, JSON.stringify(body)).to.eql(true);",
+									"});",
+									"pm.test('Search Document - page 2: data is present', function () {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body).to.have.property('data');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"major_head\": \"\",\n    \"minor_head\": \"\",\n    \"from_date\": \"\",\n    \"to_date\": \"\",\n    \"tags\": [],\n    \"uploaded_by\": \"\",\n    \"start\": 10,\n    \"length\": 10,\n    \"filterId\": \"\",\n    \"search\": {\n        \"value\": \"\"\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/searchDocumentEntry",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"searchDocumentEntry"
+							]
+						},
+						"description": "Second page of 10 rows: `start` = 10, `length` = 10."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "3. Error cases",
+			"description": "How the API reports failures. Useful for checking the front-end error handling.",
+			"item": [
+				{
+					"name": "Generate OTP - unregistered number",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 200 (the API reports this failure in the body)', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test('Unregistered number: status flag is false', function () {",
+									"    pm.expect(pm.response.json().status).to.eql(false);",
+									"});",
+									"pm.test('Unregistered number: explains the failure', function () {",
+									"    const body = pm.response.json();",
+									"    const text = String(body.message || body.data || '');",
+									"    pm.expect(text).to.match(/not yet registered/i);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"mobile_number\": \"0000000000\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/generateOTP",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"generateOTP"
+							]
+						},
+						"description": "HTTP 200 with `status: false` and the message in `data`."
+					},
+					"response": []
+				},
+				{
+					"name": "Validate OTP - wrong OTP",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('status flag is false', function () {",
+									"    pm.expect(pm.response.json().status).to.eql(false);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"mobile_number\": \"{{mobile_number}}\",\n    \"otp\": \"000000\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/validateOTP",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"validateOTP"
+							]
+						},
+						"description": "A wrong OTP: HTTP 200 with `status: false` and a message."
+					},
+					"response": []
+				},
+				{
+					"name": "Document Tags - without token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 401 without a token', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"pm.test('status flag is false', function () {",
+									"    pm.expect(pm.response.json().status).to.eql(false);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"term\": \"\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/documentTags",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"documentTags"
+							]
+						},
+						"description": "No `token` header: HTTP 401 `{ \"message\": \"Un-Authorized Request.\", \"status\": false }`."
+					},
+					"response": []
+				},
+				{
+					"name": "Search Document - without token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Response is JSON', function () {",
+									"    pm.response.to.have.jsonBody();",
+									"});",
+									"pm.test('Response time is under 15 s', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(15000);",
+									"});",
+									"pm.test('HTTP 401 without a token', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"pm.test('status flag is false', function () {",
+									"    pm.expect(pm.response.json().status).to.eql(false);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"major_head\": \"\",\n    \"minor_head\": \"\",\n    \"from_date\": \"\",\n    \"to_date\": \"\",\n    \"tags\": [],\n    \"uploaded_by\": \"\",\n    \"start\": 0,\n    \"length\": 10,\n    \"filterId\": \"\",\n    \"search\": {\n        \"value\": \"\"\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/searchDocumentEntry",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"searchDocumentEntry"
+							]
+						},
+						"description": "No `token` header: HTTP 401."
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "https://apis.allsoft.co/api/documentManagement",
+			"type": "string"
+		},
+		{
+			"key": "mobile_number",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "otp",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "tokenPath",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "user_id",
+			"value": "",
+			"type": "string"
+		}
+	]
+}

@@ -222,6 +222,13 @@ before the UI sees it. Adapters are the only place that knows response shapes, w
 the unobserved ones a configuration change rather than a rewrite. Full details, assumptions
 register and error matrix: [`docs/API_INTEGRATION_DOCUMENTATION.md`](docs/API_INTEGRATION_DOCUMENTATION.md).
 
+### Postman collection
+
+[`postman/`](postman/) holds a shareable Postman collection of the five endpoints, with production
+and local-mock environments. **Validate OTP** saves the token into `{{token}}` automatically, the
+document requests send it in the `token` header, an *Error cases* folder shows how the API reports
+failures, and every request has tests. Import and run instructions: [`postman/README.md`](postman/README.md).
+
 ## Architecture and project structure
 
 ```
@@ -317,7 +324,7 @@ button-triggered rather than automatic because the first run downloads about 5 M
 npm test
 ```
 
-**45 test files, 454 tests** (Vitest + Testing Library + jsdom, IndexedDB via `fake-indexeddb`).
+**54 test files, 564 tests** (Vitest + Testing Library + jsdom, IndexedDB via `fake-indexeddb`).
 Roughly, by area:
 
 | Area | What is covered |

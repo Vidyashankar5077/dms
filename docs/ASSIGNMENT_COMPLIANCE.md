@@ -4,7 +4,7 @@ Checked against *Front-End Developer Assignment: Document Management System Inte
 on 2026-12-15. **Status key:** ✅ done and verified · ⚠️ done, with a limitation caused by the backend or
 by something not yet verifiable · ❌ not done.
 
-**How things were verified.** "Unit" means an automated Vitest test (38 files, 319 tests, all passing).
+**How things were verified.** "Unit" means an automated Vitest test (54 files, 564 tests, all passing on 2026-12-16).
 "Browser" means exercised by hand in Chrome against a **production build served with the
 `vercel.json` headers**, a mock of the five endpoints (`scripts/mock-api.mjs`-style, invented response
 bodies) and the real browser IndexedDB. **Nothing below was verified against a successful response
@@ -98,7 +98,8 @@ Caveats: the API has no upload-date filter, so "uploaded last week" matches the 
 | Deploy to Vercel | ✅ | https://dms-nine-iota.vercel.app. Deep links (`/login`, `/search`) return the app, a missing asset returns 404, and the CSP and security headers are served. `VITE_VALIDATE_OTP_TOKEN_PATH` still has to be set in Vercel once a real sign-in succeeds |
 | `vercel.json` rewrite for client-side routes | ✅ | Equivalent to the brief's reference, but it leaves `/assets/` alone so a missing chunk 404s instead of returning HTML. Verified with a local server that applies the same rewrite and header rules (deep links return the app, assets return files, missing assets 404), and on the Vercel deployment with the same checks |
 | Mock data or scripts | ✅ | `scripts/mock-api.mjs` (+ `npm run dev:mock`), `src/demo/` demo files |
-| Incremental commits with meaningful messages | user action | The repository has one commit per phase so far; commit and push the Phase 7 changes yourself |
+| Postman collection | ✅ | `postman/`: collection + production and local-mock environments, automatic token capture, error-case folder, tests on every request. All 13 requests checked against the local mock API |
+| Incremental commits with meaningful messages | ✅ | Incremental commits with descriptive messages, all pushed to `origin/main` |
 | Submit GitHub URL and Vercel URL | user action | |
 
 ## Open risks, in order of importance
