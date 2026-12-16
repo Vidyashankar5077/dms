@@ -83,16 +83,19 @@ export function FilePreview({ title, source, heightClassName = 'h-[70vh] min-h-[
         ref={frameRef}
         className={cn('flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm', fullscreen && 'h-screen rounded-none border-0')}
       >
-        <div className="flex min-h-12 items-center gap-3 border-b bg-muted/40 px-3 py-2">
-          <FileTypeBadge kind={kind === 'pdf' || kind === 'image' ? kind : undefined} className="size-8" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] leading-tight font-medium" title={fileLabel}>
-              {fileLabel}
-            </p>
-            {meta ? <p className="text-xs leading-tight text-muted-foreground">{meta}</p> : null}
+        {/* Wraps: where the name and the actions don't fit side by side (phones, narrow panels), the actions move to a second row. */}
+        <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b bg-muted/40 px-3 py-2">
+          <div className="flex min-w-0 flex-1 basis-48 items-center gap-3">
+            <FileTypeBadge kind={kind === 'pdf' || kind === 'image' ? kind : undefined} className="size-8" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] leading-tight font-medium" title={fileLabel}>
+                {fileLabel}
+              </p>
+              {meta ? <p className="truncate text-xs leading-tight text-muted-foreground">{meta}</p> : null}
+            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {kind === 'image' || kind === 'pdf' ? (
               <div className="mr-1 flex items-center gap-0.5 rounded-lg border bg-background p-0.5" role="group" aria-label="Zoom">
                 <ToolButton label="Zoom out" disabled={zoomIndex === 0} onClick={() => setZoomIndex((i) => Math.max(0, i - 1))}>

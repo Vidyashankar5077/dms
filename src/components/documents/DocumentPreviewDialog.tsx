@@ -46,7 +46,7 @@ export function DocumentPreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="flex max-h-[92vh] w-[95vw] flex-col gap-4 sm:max-w-5xl">
+      <DialogContent className="flex max-h-[92vh] w-[95vw] flex-col gap-4 overflow-y-auto sm:max-w-5xl">
         <DialogHeader className="pr-8">
           <DialogTitle className="truncate">{title}</DialogTitle>
           <DialogDescription>
