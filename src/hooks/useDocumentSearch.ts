@@ -39,8 +39,8 @@ export function isConnectivityError(error: unknown): boolean {
  *   it as soon as connectivity returns (also on the browser's `online` event).
  * - `networkMode: 'always'` lets the query run while the browser reports
  *   "offline" (the default would pause it, showing nothing at all).
- * - Only transient failures are retried once; a rejected request or an
- *   unrecognised response would fail identically again.
+ * - A failed request is never repeated by itself (the server limits calls);
+ *   the user retries with the button.
  */
 export function useDocumentSearch(state: SearchState) {
   const { isAuthenticated, session } = useAuth()
@@ -72,8 +72,7 @@ export function useDocumentSearch(state: SearchState) {
     staleTime: (q) => (q.state.data?.source === 'cache' ? 0 : 30_000),
     refetchInterval: (q) => (q.state.data?.source === 'cache' ? CACHED_RETRY_INTERVAL_MS : false),
     placeholderData: keepPreviousData,
-    retry: (failureCount, error) =>
-      failureCount < 1 && isApiError(error) && ['network', 'timeout', 'server'].includes(error.kind),
+    retry: false,
   })
 
   return { ...query, request }

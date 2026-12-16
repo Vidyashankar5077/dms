@@ -4,7 +4,8 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      retry: 1,
+      // A failed request is not sent again by itself: the server limits how many calls it accepts.
+      retry: false,
       refetchOnWindowFocus: false,
     },
     mutations: {

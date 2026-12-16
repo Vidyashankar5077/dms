@@ -1,6 +1,13 @@
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTH_HEADER, apiClient, setUnauthorizedHandler } from './apiClient'
+import {
+  AUTH_HEADER,
+  OFFLINE_MESSAGE,
+  SERVER_BUSY_MESSAGE,
+  apiClient,
+  setRequestRateLimit,
+  setUnauthorizedHandler,
+} from './apiClient'
 import { ApiError } from './errors'
 import { saveSession } from './sessionPersistence'
 
@@ -105,6 +112,32 @@ describe('apiClient', () => {
     const error = await failure(() => apiClient.post('/generateOTP', {}))
     expect(error.kind).toBe('server')
     expect(error.httpStatus).toBe(503)
+  })
+
+  it('explains a turned-away request the same way whether or not its status can be read', async () => {
+    apiClient.defaults.adapter = respondWith(503, 'Too many calls! We can only allow 5 per Second')
+    expect((await failure(() => apiClient.post('/documentTags', {}))).message).toBe(SERVER_BUSY_MESSAGE)
+
+    apiClient.defaults.adapter = async (config) => {
+      throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config)
+    }
+    expect((await failure(() => apiClient.post('/documentTags', {}))).message).toBe(SERVER_BUSY_MESSAGE)
+
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    expect((await failure(() => apiClient.post('/documentTags', {}))).message).toBe(OFFLINE_MESSAGE)
+    online.mockRestore()
+  })
+
+  it('paces requests to the configured rate', async () => {
+    setRequestRateLimit(1, 60)
+    const sentAt: number[] = []
+    apiClient.defaults.adapter = async (config) => {
+      sentAt.push(Date.now())
+      return { data: {}, status: 200, statusText: '', headers: {}, config }
+    }
+    await Promise.all([apiClient.post('/documentTags', {}), apiClient.post('/documentTags', {})])
+    setRequestRateLimit(Number.POSITIVE_INFINITY)
+    expect((sentAt[1] ?? 0) - (sentAt[0] ?? 0)).toBeGreaterThanOrEqual(55)
   })
 
   it('maps a missing response to network and timeout errors', async () => {

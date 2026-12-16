@@ -31,7 +31,7 @@ Legend used throughout this document:
 | Upload | `multipart/form-data`. Axios/browser must generate the boundary, so the header is never set manually. | ✅ Postman |
 | All endpoints use | `POST` | ✅ |
 | Token lifetime / expiry | — | ❓ |
-| Rate limits | — | ❓ |
+| Rate limits: **5 calls a second** and **200 an hour**. Over either, HTTP 503 with a plain text body and **no CORS header**, so the browser sees a network error. The client paces itself to 4 a second, does not retry automatically and reuses dashboard figures for 5 minutes. Whether the limit is per IP or shared is unknown. | 503 seen with `curl` on `documentTags` | ✅ observed 2026-12-16 |
 
 > The Postman `host` field contains a full URL (`https://apis.allsoft.co/api/documentManagement/`), which is a collection quirk. The `raw` URLs are authoritative and are used here.
 

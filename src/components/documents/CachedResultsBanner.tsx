@@ -25,8 +25,8 @@ export function CachedResultsBanner({ cachedAt, retrying, onRetry }: CachedResul
       <AlertTitle>{online ? 'The server could not be reached' : 'You are offline'}</AlertTitle>
       <AlertDescription>
         <p>
-          Showing results saved {age}. They may be out of date. This page refreshes automatically when the connection
-          is back.
+          Showing results saved {age}. They may be out of date. This page tries again every few minutes and when your
+          connection returns.
         </p>
         <Button variant="outline" size="sm" className="mt-2" onClick={onRetry} disabled={retrying}>
           <RefreshCw className={retrying ? 'animate-spin' : undefined} aria-hidden="true" />

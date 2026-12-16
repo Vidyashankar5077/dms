@@ -125,7 +125,7 @@ describe('UploadForm: optimistic submit', () => {
 
     await waitFor(() => expect(net.calls()).toBe(1))
     net.failNetwork()
-    await screen.findByText(/Unable to reach the server/)
+    await screen.findByText(/The server is not accepting requests/)
 
     const after = client.getQueryData(key) as { rows: { key: string }[]; total: number }
     expect(after.rows.map((r) => r.key)).toEqual(['row-0'])
@@ -141,7 +141,7 @@ describe('UploadForm: optimistic submit', () => {
     await waitFor(() => expect(net.calls()).toBe(1))
     net.failNetwork()
 
-    expect(await screen.findByText(/Unable to reach the server/)).toBeTruthy()
+    expect(await screen.findByText(/The server is not accepting requests/)).toBeTruthy()
     expect(screen.getByText('Nothing was added.')).toBeTruthy()
     expect(toast.error).toHaveBeenCalledWith('Upload failed: invoice.pdf', expect.anything())
 
@@ -160,11 +160,11 @@ describe('UploadForm: optimistic submit', () => {
     await user.click(screen.getByRole('button', { name: 'Upload Document' }))
     await waitFor(() => expect(net.calls()).toBe(1))
     net.failNetwork()
-    await screen.findByText(/Unable to reach the server/)
+    await screen.findByText(/The server is not accepting requests/)
 
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(net.calls()).toBe(2))
-    expect(screen.queryByText(/Unable to reach the server/)).toBeNull()
+    expect(screen.queryByText(/The server is not accepting requests/)).toBeNull()
     net.succeed(1)
     expect(await screen.findByText(/Find it in Search/)).toBeTruthy()
   })

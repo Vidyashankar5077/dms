@@ -15,5 +15,5 @@ export const OFFLINE_DB_VERSION = 1
 export const CACHE_SCHEMA_VERSION = 1
 export const SEARCH_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 export const SEARCH_CACHE_MAX_ENTRIES = 30
-/** While showing saved results, how often to try the network again. */
-export const CACHED_RETRY_INTERVAL_MS = 30_000
+/** While showing saved results, how often to try the network again. Rare, because the server limits calls. */
+export const CACHED_RETRY_INTERVAL_MS = 5 * 60_000

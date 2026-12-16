@@ -1,7 +1,9 @@
 import axios, { AxiosError } from 'axios'
 import { env } from '@/config/env'
+import { API_MAX_REQUESTS_PER_WINDOW, API_RATE_WINDOW_MS } from '@/constants/rateLimit'
 import { isRecord } from '@/utils/shape'
 import { ApiError } from './errors'
+import { createRequestLimiter } from './requestLimiter'
 import { getStoredToken } from './sessionPersistence'
 
 /** The exact header name the backend expects (see Postman collection). */
@@ -20,6 +22,21 @@ export const apiClient = axios.create({
   timeout: 30_000,
   headers: { Accept: 'application/json' },
 })
+
+/**
+ * What the user is told when the server turns a request away. Its rejection carries no CORS header,
+ * so the browser cannot read it and reports it like a dropped connection.
+ */
+export const SERVER_BUSY_MESSAGE =
+  'The server is not accepting requests right now. It may have reached its request limit, or the connection dropped. Please try again after some time.'
+export const OFFLINE_MESSAGE = 'You are offline. Check your internet connection and try again.'
+
+let acquireSlot = createRequestLimiter(API_MAX_REQUESTS_PER_WINDOW, API_RATE_WINDOW_MS)
+
+/** Tests send many mocked requests and switch the pacing off; nothing else should call this. */
+export function setRequestRateLimit(max: number, windowMs = API_RATE_WINDOW_MS): void {
+  acquireSlot = createRequestLimiter(max, windowMs)
+}
 
 type UnauthorizedHandler = () => void
 let unauthorizedHandler: UnauthorizedHandler | null = null
@@ -53,6 +70,12 @@ apiClient.interceptors.request.use((config) => {
   return config
 })
 
+// Axios runs request interceptors last-registered first: a request waits for its turn, then reads the token.
+apiClient.interceptors.request.use(async (config) => {
+  await acquireSlot(config.signal)
+  return config
+})
+
 apiClient.interceptors.response.use(
   (response) => {
     // The backend returns business failures as HTTP 200 with `status: false`.
@@ -76,9 +99,8 @@ apiClient.interceptors.response.use(
         if (error.code === AxiosError.ECONNABORTED || error.code === AxiosError.ETIMEDOUT) {
           throw new ApiError('timeout', 'The server took too long to respond. Please try again.', { cause: error })
         }
-        throw new ApiError('network', 'Unable to reach the server. Check your internet connection and try again.', {
-          cause: error,
-        })
+        const offline = globalThis.navigator?.onLine === false
+        throw new ApiError('network', offline ? OFFLINE_MESSAGE : SERVER_BUSY_MESSAGE, { cause: error })
       }
 
       if (response.status === 401) {
@@ -90,6 +112,10 @@ apiClient.interceptors.response.use(
           messageFromBody(response.data) ?? 'Your session is not authorised. Please sign in again.',
           { httpStatus: 401, cause: error },
         )
+      }
+
+      if (response.status === 429 || response.status === 503) {
+        throw new ApiError('server', SERVER_BUSY_MESSAGE, { httpStatus: response.status, cause: error })
       }
 
       if (response.status >= 500) {

@@ -211,7 +211,7 @@ describe('useUploadDocument: optimistic update and rollback', () => {
     expect(result.current.uploads[0]?.values).toBe(values) // kept for "Retry" / "Edit again"
     expect(toast.error).toHaveBeenCalledWith(
       'Upload failed: a.pdf',
-      expect.objectContaining({ description: expect.stringContaining('Unable to reach the server') }),
+      expect.objectContaining({ description: expect.stringContaining('The server is not accepting requests') }),
     )
 
     // The file is free again: retrying works.
