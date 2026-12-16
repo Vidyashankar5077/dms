@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { UNAVAILABLE_MESSAGE, type FileSource } from '@/services/fileSource'
 import { formatFileSize } from '@/utils/file'
 import { FileTypeBadge } from './FileTypeBadge'
+import { PdfViewer } from './PdfViewer'
 
 interface FilePreviewProps {
   /** Document title, used for the frame's accessible name. */
@@ -35,9 +36,10 @@ const ZOOM_STEPS = [0.5, 0.75, 1, 1.5, 2, 3] as const
 /**
  * Preview surface shared by the details page and the results modal: a slim
  * toolbar (file name, type, size, actions) above a neutral "desk" that holds the
- * document. PDFs use the browser's viewer with its own dark toolbar and
- * thumbnail rail switched off, images get zoom, and every other state (loading,
- * error, unsupported, no file) shares one calm look.
+ * document. PDFs are drawn page by page (pdf.js) at the width of the viewing
+ * area, so they fit on a phone as well as on a desktop; PDFs and images both get
+ * zoom, and every other state (loading, error, unsupported, no file) shares one
+ * calm look.
  *
  * Only PDF and raster images are ever rendered inline, decided from the bytes.
  */
@@ -91,7 +93,7 @@ export function FilePreview({ title, source, heightClassName = 'h-[70vh] min-h-[
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {kind === 'image' ? (
+            {kind === 'image' || kind === 'pdf' ? (
               <div className="mr-1 flex items-center gap-0.5 rounded-lg border bg-background p-0.5" role="group" aria-label="Zoom">
                 <ToolButton label="Zoom out" disabled={zoomIndex === 0} onClick={() => setZoomIndex((i) => Math.max(0, i - 1))}>
                   <ZoomOut aria-hidden="true" />
@@ -159,12 +161,7 @@ export function FilePreview({ title, source, heightClassName = 'h-[70vh] min-h-[
             />
           ) : loaded && objectUrl ? (
             loaded.kind === 'pdf' ? (
-              // The fragment turns off Chrome's own toolbar and thumbnail rail and fits the page to the width.
-              <iframe
-                title={`PDF preview: ${title}`}
-                src={`${objectUrl}#toolbar=0&navpanes=0&view=FitH`}
-                className="absolute inset-0 size-full border-0 bg-slate-100 dark:bg-slate-900/60"
-              />
+              <PdfViewer blob={loaded.blob} title={title} zoom={zoom} openUrl={objectUrl} />
             ) : loaded.kind === 'image' ? (
               <div className="absolute inset-0 flex overflow-auto p-4 sm:p-6">
                 <img

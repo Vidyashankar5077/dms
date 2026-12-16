@@ -25,6 +25,16 @@ vi.mock('@/services/zipClient', async (importOriginal) => ({
   startZipJob: vi.fn(),
 }))
 
+// jsdom cannot draw a PDF; the drawing itself is covered by PdfViewer.test and pdfPreview.test.
+vi.mock('@/services/pdfPreview', () => ({
+  openPdfPreview: vi.fn(async () => ({
+    pageCount: 1,
+    pageSize: async () => ({ width: 600, height: 800 }),
+    render: () => ({ done: Promise.resolve(true), cancel: () => {} }),
+    destroy: () => {},
+  })),
+}))
+
 const original = apiClient.defaults.adapter
 
 /** SYNTHETIC rows in the candidate layout; no file location, exactly like the unverified real response. */
@@ -147,15 +157,17 @@ describe('demo files (labelled stand-ins)', () => {
     expect((button('Preview Invoice 1') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('previews a PDF in the browser PDF viewer and labels it as a demo', async () => {
+  it('previews a PDF in the page itself (not the browser viewer) and labels it as a demo', async () => {
     const { user } = await withDemo()
     const n = rowOfKind('pdf')
+    // jsdom has no layout; the viewer draws pages as wide as its container, so give it one.
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
     await user.click(button(`Preview Invoice ${n}`))
 
-    const frame = await screen.findByTitle(`PDF preview: Invoice ${n}`)
-    expect(frame.tagName).toBe('IFRAME')
-    // The URL fragment hides Chrome's own toolbar and thumbnail rail.
-    expect(frame.getAttribute('src')).toMatch(/^blob:demo#toolbar=0/)
+    const viewer = await screen.findByRole('document', { name: `PDF preview: Invoice ${n}` })
+    expect(viewer.tagName).toBe('DIV') // no <iframe>: that depends on the browser having an inline PDF viewer
+    expect(await screen.findByLabelText('Page 1 of 1')).toBeTruthy()
+    width.mockRestore()
     expect(screen.getByText(/Demo file: generated in your browser/)).toBeTruthy()
   })
 

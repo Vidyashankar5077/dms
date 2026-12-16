@@ -52,7 +52,7 @@ Uploading to the real API was **not** tried, because a test document could not b
 | Req | Status | Evidence |
 |---|---|---|
 | 5.1 Results with preview / download | ✅ | Live: rows carry `file_url`, a 30-minute pre-signed S3 URL on a bucket **without CORS**. Files are read through the same-origin `/file-proxy` (Vercel rewrite; Vite proxy locally); three real files fetched byte-for-byte through `vite preview`. `file_url` is the built-in default key. ⚠️ Not yet checked on the deployed site |
-| 5.2 Preview PDF and images; message for unsupported types | ✅ | Browser (production CSP): PDF in the browser viewer and PNG rendered from blobs with no CSP violations; unsupported types show a message (unit). Type decided from bytes |
+| 5.2 Preview PDF and images; message for unsupported types | ✅ | PDFs are drawn by pdf.js onto canvases at the width of the viewing area (re-measured on resize, with zoom), because the browser's own viewer in an iframe mis-sized itself in a narrow modal and is missing on Android and partial on iOS (changed 2026-12-16; unit-tested, **not yet checked in a real browser**). Images and unsupported types: browser (production CSP) and unit. Type decided from bytes |
 | 5.3 Download one file; download all as ZIP | ✅ | Browser: single download produced `Invoice 1.pdf` (valid PDF); 4-file ZIP produced with the right 4 entries. Real files go through the same proxy as 5.1. A labelled demo-files fallback exists for when rows have no file URL |
 
 ## Section 6: Advanced performance, architecture and resilience (mandatory)

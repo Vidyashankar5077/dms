@@ -183,7 +183,7 @@ total, then the page is fetched and reversed; rows are also ordered by the serve
 upload therefore appears at the top of page 1, and the last page holds the oldest documents. The dashboard's
 "recent documents" and "Download all" use the same order.
 
-**Preview and download.** A preview dialog with Previous/Next shows PDFs (browser viewer) and
+**Preview and download.** A preview dialog with Previous/Next shows PDFs (drawn page by page with pdf.js at the width of the screen, with zoom, so it fits a phone too) and
 images; anything else shows an "unsupported type" message with a download option. The type is
 decided from the file's bytes, never from its name. Each row has Preview and Download; **Download all
 as ZIP** gathers every matching result (up to 5,000) or just the selected rows.

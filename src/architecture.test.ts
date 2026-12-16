@@ -54,10 +54,14 @@ describe('architecture: optional AI features (assignment section 7)', () => {
   // Static imports of these would put megabytes into the first page load.
   const staticImport = (pkg: string) => new RegExp(`^\\s*import[^'"\\n]*from\\s+['"]${pkg}[^'"]*['"]`, 'm')
 
-  it('Tesseract.js and pdf.js are used only by the OCR client, and only through dynamic import()', () => {
-    for (const pkg of ['tesseract\\.js', 'pdfjs-dist']) {
+  it('Tesseract.js is used only by the OCR client, and pdf.js only by it and the PDF preview, always through dynamic import()', () => {
+    const allowed: Record<string, string[]> = {
+      'tesseract\\.js': ['/src/services/ocrClient.ts'],
+      'pdfjs-dist': ['/src/services/ocrClient.ts', '/src/services/pdfPreview.ts'],
+    }
+    for (const [pkg, expected] of Object.entries(allowed)) {
       const users = importing(new RegExp(`['"]${pkg}`))
-      expect(users, pkg).toEqual(['/src/services/ocrClient.ts'])
+      expect(users, pkg).toEqual(expected)
       for (const path of users) {
         const body = (sources[path] ?? '').replace(/import type[^\n]*\n/g, '')
         expect(body, `${path} must not statically import ${pkg}`).not.toMatch(staticImport(pkg))
