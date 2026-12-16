@@ -36,8 +36,8 @@ export function SearchInsights({ rows, total, mayHaveMore, loading, failed }: Se
       aria-labelledby="insights-title"
       className="rounded-xl bg-linear-to-r from-[oklch(0.96_0.03_285)] via-[oklch(0.97_0.02_275)] to-white p-4 ring-1 ring-indigo-200/70 sm:p-5"
     >
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-        <div className="flex items-center gap-3.5 lg:w-64 lg:shrink-0">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
+        <div className="flex items-center gap-3.5 xl:w-64 xl:shrink-0">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-indigo-600 shadow-sm ring-1 ring-indigo-100">
             <Sparkles className="size-5" aria-hidden="true" />
           </span>
@@ -49,7 +49,7 @@ export function SearchInsights({ rows, total, mayHaveMore, loading, failed }: Se
           </div>
         </div>
 
-        <dl className="grid flex-1 grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl className="grid flex-1 grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4">
           <Stat
             icon={<FileText className="size-5" aria-hidden="true" />}
             label="Documents"

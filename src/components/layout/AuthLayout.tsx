@@ -22,7 +22,7 @@ const FEATURES: readonly Feature[] = [
  */
 export function AuthLayout() {
   return (
-    <div className="grid min-h-svh lg:grid-cols-[1.45fr_1fr]">
+    <div className="grid min-h-svh grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-[1.45fr_1fr] lg:grid-rows-1">
       <aside className="relative isolate overflow-hidden rounded-b-[2rem] bg-[linear-gradient(155deg,#08113d_0%,#0f1d6b_55%,#0a1548_100%)] px-6 pt-5 pb-14 text-white sm:px-10 sm:pt-6 lg:flex lg:flex-col lg:rounded-none lg:px-12 lg:py-10 xl:px-14">
         {/* Decorative background: soft glows and flowing lines */}
         <div

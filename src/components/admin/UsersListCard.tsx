@@ -77,7 +77,8 @@ export function UsersListCard({ users, onRemove }: UsersListCardProps) {
               {shown.map((user, index) => (
                 <TableRow key={user.id}>
                   <TableCell className="hidden pl-5 text-muted-foreground sm:table-cell">{index + 1}</TableCell>
-                  <TableCell className="pl-5 font-medium sm:pl-2">
+                  {/* A long name wraps, so Status and Actions stay on a phone screen. */}
+                  <TableCell className="pl-5 font-medium break-all whitespace-normal sm:pl-2">
                     {user.username}
                     {/* Narrow screens: the Created On column is hidden, so the date moves under the name. */}
                     <span className="block text-xs font-normal text-muted-foreground md:hidden">

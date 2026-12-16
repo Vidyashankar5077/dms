@@ -42,9 +42,9 @@ const NO_FILE_HINT = 'No file location is available for this document'
  */
 // Two complete strings (not one overriding the other): Tailwind does not order same-variant utilities by position.
 const GRID_BASE =
-  'grid grid-cols-[2.5rem_minmax(0,1fr)_6.5rem] md:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_6.5rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_12rem_6.5rem]'
+  'grid grid-cols-[2rem_minmax(0,1fr)_6rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_6.5rem] md:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_6.5rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_12rem_6.5rem]'
 const GRID_WITH_UPLOADER =
-  'grid grid-cols-[2.5rem_minmax(0,1fr)_6.5rem] md:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_6.5rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_12rem_7rem_6.5rem]'
+  'grid grid-cols-[2rem_minmax(0,1fr)_6rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_6.5rem] md:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_6.5rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_6.5rem_12rem_7rem_6.5rem]'
 
 interface DocumentResultsTableProps {
   rows: readonly DocumentRecord[]
@@ -147,7 +147,7 @@ export function DocumentResultsTable({
       aria-label="Search results"
       aria-rowcount={rows.length + 1}
       aria-busy={stale}
-      className={cn('min-w-[22rem] text-[13px] transition-opacity', stale && 'opacity-60')}
+      className={cn('min-w-[17rem] text-[13px] transition-opacity', stale && 'opacity-60')}
     >
       <div role="rowgroup" className={cn(virtualized && 'sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]')}>
         <div
@@ -290,7 +290,10 @@ const DocumentRow = memo(function DocumentRow({
 
       <div role="cell" className="min-w-0">
         <div className="flex items-center gap-3">
-          <FileTypeBadge kind={kind} />
+          {/* The smallest phones need the width for the name and the three action buttons. */}
+          <span className="max-[399px]:hidden">
+            <FileTypeBadge kind={kind} />
+          </span>
           <div className="min-w-0">
             <p className="flex items-center gap-2 font-medium">
               {onOpen && !pending ? (

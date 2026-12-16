@@ -69,9 +69,10 @@ function UploadRow({
 
   return (
     <li className="rounded-lg border p-3" data-status={item.status}>
-      <div className="flex items-start gap-3">
+      {/* Wraps: on a phone the Retry / Edit again buttons move under the text instead of squeezing it. */}
+      <div className="flex flex-wrap items-start gap-3">
         <StatusIcon status={item.status} cancelled={item.cancelled} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-32">
           <p className="truncate text-sm font-medium" title={name}>
             {name}
           </p>
@@ -113,7 +114,7 @@ function UploadRow({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 flex-wrap justify-end gap-1">
+        <div className="ml-auto flex shrink-0 flex-wrap justify-end gap-1">
           {item.status === 'pending' ? (
             <Button
               type="button"

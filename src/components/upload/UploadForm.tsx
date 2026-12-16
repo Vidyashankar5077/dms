@@ -155,14 +155,14 @@ export function UploadForm() {
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <fieldset className="min-w-0" key={formKey}>
           <legend className="sr-only">Document upload</legend>
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
             <Card>
               <SectionHeading
                 icon={FileText}
                 title="Document Details"
                 description="Provide the document information and classification."
               />
-              <CardContent className="grid gap-x-5 gap-y-5 sm:grid-cols-2">
+              <CardContent className="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">
                 <FormField id="documentDate" label="Document Date" required error={errors.documentDate?.message}>
                   <Controller
                     control={control}

@@ -34,7 +34,8 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
         aria-label="Allsoft Document Manager, go to dashboard"
         className="shrink-0 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <AllsoftLogo className="text-sidebar" />
+        {/* The smallest phones keep just the mark, so the page title is not cut off. */}
+        <AllsoftLogo className="text-sidebar max-[399px]:[&>span]:sr-only" />
       </Link>
 
       <HeaderNav />

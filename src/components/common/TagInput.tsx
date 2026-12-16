@@ -203,8 +203,11 @@ export function TagInput({
         onClick={() => document.getElementById(inputId)?.focus()}
       >
         {value.map((tag) => (
-          <Badge key={tag} variant="secondary" className="h-6 gap-1 bg-primary/10 pr-1 pl-2.5 text-[13px] text-primary">
-            {tag}
+          <Badge key={tag} variant="secondary" className="h-6 max-w-full gap-1 bg-primary/10 pr-1 pl-2.5 text-[13px] text-primary">
+            {/* A long tag is shortened rather than stretching the whole form past the screen. */}
+            <span className="truncate" title={tag}>
+              {tag}
+            </span>
             <button
               type="button"
               disabled={disabled}
@@ -212,7 +215,7 @@ export function TagInput({
                 e.stopPropagation()
                 onChange(value.filter((t) => t !== tag))
               }}
-              className="rounded-full p-0.5 hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="shrink-0 rounded-full p-0.5 hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label={`Remove tag ${tag}`}
             >
               <X className="size-3" aria-hidden="true" />

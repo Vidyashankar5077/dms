@@ -139,10 +139,10 @@ export function RecentDocumentsCard({ isPending, error, rows, limit, onRetry }: 
         <Table aria-label="Recent documents" className="text-[13px]">
           <TableHeader>
             <TableRow className="bg-muted/60 hover:bg-muted/60">
-              <TableHead className="pl-6">Document Name</TableHead>
-              <TableHead>Category</TableHead>
+              <TableHead className="pl-4 sm:pl-6">Document Name</TableHead>
+              <TableHead className="pr-4 sm:pr-2">Category</TableHead>
               <TableHead className="hidden sm:table-cell">Tags</TableHead>
-              <TableHead className="pr-6 text-right">Document Date</TableHead>
+              <TableHead className="hidden pr-6 text-right sm:table-cell">Document Date</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -151,22 +151,30 @@ export function RecentDocumentsCard({ isPending, error, rows, limit, onRetry }: 
               const { Icon, className } = iconFor(row.fileName)
               return (
                 <TableRow key={row.key} className="cursor-pointer" onClick={() => openDocument(row)}>
-                  <TableCell className="pl-6">
-                    <div className="flex min-w-0 items-center gap-3">
+                  <TableCell className="pl-4 sm:pl-6">
+                    <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                       <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md', className)}>
                         <Icon className="size-3.5" aria-hidden="true" />
                       </span>
-                      <DocumentLink
-                        row={row}
-                        onClick={(event) => event.stopPropagation()}
-                        className="max-w-48 truncate font-medium outline-none hover:text-primary hover:underline focus-visible:underline sm:max-w-64"
-                        title={title}
-                      >
-                        {title}
-                      </DocumentLink>
+                      <div className="min-w-0">
+                        <DocumentLink
+                          row={row}
+                          onClick={(event) => event.stopPropagation()}
+                          className="block max-w-32 truncate font-medium outline-none hover:text-primary hover:underline focus-visible:underline min-[400px]:max-w-48 sm:max-w-64"
+                          title={title}
+                        >
+                          {title}
+                        </DocumentLink>
+                        {/* Phones have no room for the date column: it goes under the name. */}
+                        {row.documentDate ? (
+                          <span className="block text-[11px] text-muted-foreground sm:hidden">
+                            {formatDocumentDate(row.documentDate)}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="pr-4 sm:pr-2">
                     <div className="flex flex-col items-start gap-0.5">
                       <CategoryBadge major={row.majorHead} />
                       {row.minorHead ? <span className="text-[11px] text-muted-foreground">{row.minorHead}</span> : null}
@@ -175,7 +183,7 @@ export function RecentDocumentsCard({ isPending, error, rows, limit, onRetry }: 
                   <TableCell className="hidden sm:table-cell">
                     <Tags tags={row.tags} />
                   </TableCell>
-                  <TableCell className="pr-6 text-right whitespace-nowrap text-muted-foreground">
+                  <TableCell className="hidden pr-6 text-right whitespace-nowrap text-muted-foreground sm:table-cell">
                     {row.documentDate ? formatDocumentDate(row.documentDate) : '—'}
                   </TableCell>
                 </TableRow>
