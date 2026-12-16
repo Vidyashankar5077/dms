@@ -136,7 +136,8 @@ export default function DocumentDetailsPage() {
           </CardHeader>
           <CardContent>
             <dl>
-              <Detail label="Name">{row.fileName ?? NONE}</Detail>
+              {/* The API has no name field, so this is the file's own name: the end of its URL. */}
+              <Detail label="Name">{(source.kind === 'remote' ? source.fileName : row.fileName) ?? NONE}</Detail>
               <Detail label="Category">
                 {major ? (
                   <Link className="text-primary hover:underline" to={searchPath({ majorHead: major })}>

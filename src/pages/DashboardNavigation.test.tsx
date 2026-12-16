@@ -100,4 +100,21 @@ describe('dashboard navigation', () => {
     )
     expect(screen.getByText('No document selected')).toBeTruthy()
   })
+
+  it('shows the file name from the file URL as the name, since the API sends none', () => {
+    const document = {
+      key: '496',
+      tags: [],
+      fileUrl: 'https://files.example.invalid/2026/12/scan%20copy.pdf?signature=abc',
+    }
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[{ pathname: '/documents/details', state: { document } }]}>
+          <DocumentDetailsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const info = within(screen.getByTestId('document-info'))
+    expect(info.getByText('scan copy.pdf')).toBeTruthy()
+  })
 })
